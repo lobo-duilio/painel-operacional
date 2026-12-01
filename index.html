@@ -1206,7 +1206,7 @@
         <button class="btn" id="notifBtn" onclick="toggleNotifPanel()">🔔 Prazos <span id="notifCount" class="notif-badge" style="display:none;">0</span></button>
         <div id="notifPanel" class="notif-panel"></div>
       </div>
-      <button class="btn" id="sstPushBtn" onclick="sstPushClique_()" title="Receber no celular os alertas de segurança (acidente, quase acidente, mal-estar)">🛡️ Alertas SST</button>
+      <button class="btn" id="sstPushBtn" onclick="sstPushClique_()" title="Receber no celular os alertas do painel (segurança e solicitações de materiais)">🔔 Alertas no celular</button>
       <span class="meta" id="userInfo" style="margin-right:6px;"></span>
       <button class="btn" onclick="doLogout()">Sair</button>
       <button class="btn" id="usersBtn" onclick="openUserPanel()">Gerenciar usuários</button>
@@ -1232,6 +1232,7 @@
     <button id="opsub-reconhecimento" onclick="showView('reconhecimento')">Desempenho da equipe</button>
     <button id="opsub-dimensionamento" onclick="showView('dimensionamento')">Dimensionamento de Equipe</button>
     <button id="opsub-alertassst" onclick="showView('alertassst')">🛡️ Alertas SST</button>
+    <button id="opsub-solicitacoes" onclick="showView('solicitacoes')">📦 Solicitação de Materiais</button>
   </div>
 
   <!-- VIEW: PAINEL GERAL (Atividades) -->
@@ -1474,6 +1475,13 @@
   </div>
 
   <!-- VIEW: ALERTAS DE SEGURANÇA (SST) — histórico de alertas -->
+  <!-- VIEW: SOLICITAÇÃO DE MATERIAIS (também dentro do Controle de Almoxarifado) -->
+  <div class="view" id="view-solicitacoes">
+    <div class="module-header"><div><h2>Solicitação de Materiais</h2>
+      <p>Peça itens do almoxarifado (ou um item novo). O responsável pelo almoxarifado é avisado no celular e no Dashboard.</p></div></div>
+    <div id="solicitacoesConteudo"><p class="meta">Carregando…</p></div>
+  </div>
+
   <div class="view" id="view-alertassst">
     <div class="module-header">
       <div>
@@ -1776,6 +1784,7 @@ function showApp(){
   updateUserInfo();
   applyRolePermissions();
   if(typeof sstPushAoEntrar_ === 'function') sstPushAoEntrar_();
+  if(typeof solIniciar_ === 'function') solIniciar_();
 }
 
 function updateUserInfo(){
@@ -1871,7 +1880,7 @@ function applyTabAccess(){
 
   OPERACIONAL_GROUP_IDS.forEach(function(tabId){
     const innerBtn = document.getElementById('opsub-' + tabId);
-    if(innerBtn) innerBtn.style.display = (allowed.indexOf(tabId) !== -1) ? '' : 'none';
+    if(innerBtn) innerBtn.style.display = (allowed.indexOf(tabId) !== -1 || tabId === 'solicitacoes') ? '' : 'none';
   });
 
   const coordBtn = document.getElementById('nav-coordenacao-group');
@@ -2830,6 +2839,7 @@ function mountStockTab(tabDef){
       '<button onclick="showSub(\'' + tabDef.key + '\',\'itens\')">Itens</button>' +
       '<button onclick="showSub(\'' + tabDef.key + '\',\'entrada\')">Entrada</button>' +
       '<button onclick="showSub(\'' + tabDef.key + '\',\'saida\')">Saída</button>' +
+      (tabDef.key === 'custom-1784333030806' ? '<button data-sub="solicitacoes" onclick="showSub(\'' + tabDef.key + '\',\'solicitacoes\')">📦 Solicitação de Materiais</button>' : '') +
     '</div>' +
     '<div class="subview active" id="sub-' + tabDef.key + '-estoque">' +
       '<div class="filters-row" style="margin-bottom:14px;">' +
@@ -2842,7 +2852,8 @@ function mountStockTab(tabDef){
     '</div>' +
     '<div class="subview" id="sub-' + tabDef.key + '-itens"></div>' +
     '<div class="subview" id="sub-' + tabDef.key + '-entrada"></div>' +
-    '<div class="subview" id="sub-' + tabDef.key + '-saida"></div>';
+    '<div class="subview" id="sub-' + tabDef.key + '-saida"></div>' +
+    (tabDef.key === 'custom-1784333030806' ? '<div class="subview" id="sub-' + tabDef.key + '-solicitacoes"><div id="solicitacoesConteudo-almox"><p class="meta">Carregando…</p></div></div>' : '');
   wrap.appendChild(view);
 }
 
@@ -4666,6 +4677,7 @@ function markNotificationRead(notifId){
 function markAllNotificationsRead(){
   computeNotifications().forEach(entry => readNotifications.add(entry.notifId));
   computeChecklistAlerts().forEach(row => readNotifications.add(getChecklistRowId(row)));
+  if(typeof solPendentesNaoVistas_ === 'function'){ const v = solVistos_(); solPendentesNaoVistas_().forEach(x => v.add(x.id)); solSalvarVistos_(v); }
   saveReadNotificationsSync();
   updateNotifBadge();
   renderNotifPanel();
@@ -4715,7 +4727,7 @@ function computeChecklistAlerts(){
 function updateNotifBadge(){
   const badge = document.getElementById('notifCount');
   if(!badge) return;
-  const total = computeNotifications().length + computeChecklistAlerts().length;
+  const total = computeNotifications().length + computeChecklistAlerts().length + (typeof solPendentesNaoVistas_ === 'function' ? solPendentesNaoVistas_().length : 0);
   if(total > 0){
     badge.textContent = total;
     badge.style.display = '';
@@ -4777,9 +4789,10 @@ function renderNotifPanel(){
   const panel = document.getElementById('notifPanel');
   const list = computeNotifications();
   const checklistAlerts = computeChecklistAlerts();
+  const solPend = (typeof solPendentesNaoVistas_ === 'function') ? solPendentesNaoVistas_() : [];
   const today = new Date(); today.setHours(0,0,0,0);
 
-  if(list.length === 0 && checklistAlerts.length === 0){
+  if(list.length === 0 && checklistAlerts.length === 0 && solPend.length === 0){
     panel.innerHTML = '<p class="notif-empty">Nada pendente no momento. 🎉</p>';
     return;
   }
@@ -4788,6 +4801,13 @@ function renderNotifPanel(){
     '<button onclick="markAllNotificationsRead()" style="border:none;background:transparent;color:var(--steel);font-size:11px;font-weight:700;cursor:pointer;">Marcar tudo como lido</button>' +
     '</div>';
 
+  if(solPend.length > 0){
+    html += '<h4>Solicitações de materiais pendentes</h4>' + solPend.map(s => `
+        <button class="notif-item" onclick="document.getElementById('notifPanel').classList.remove('active');solAbrir_()">
+          <div class="ni-title">📦 ${escapeHtml(s.solicitante)} — ${(s.itens||[]).length} item(ns)</div>
+          <div class="ni-meta ${s.prioridade==='Urgente'||s.prioridade==='Alta'?'overdue':''}">Prioridade ${escapeHtml(s.prioridade||'Normal')}${s.empreendimento?' · '+escapeHtml(s.empreendimento):''}</div>
+        </button>`).join('');
+  }
   if(list.length > 0){
     html += '<h4>Atrasadas ou vencendo em até 3 dias</h4>' + list.map(entry => {
       const it = entry.item;
@@ -4973,7 +4993,7 @@ function renderGeral(){
 
 /* ===================== NAV: VIEWS E SUBVIEWS ===================== */
 
-const OPERACIONAL_GROUP_IDS = ['geral','roedores','aves','armadilhas','auditoria','contratos','reconhecimento','dimensionamento','alertassst'];
+const OPERACIONAL_GROUP_IDS = ['geral','roedores','aves','armadilhas','auditoria','contratos','reconhecimento','dimensionamento','alertassst','solicitacoes'];
 
 function showView(name){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
@@ -5017,6 +5037,9 @@ function showView(name){
   if(name === 'alertassst' && typeof sstCarregarAlertas_ === 'function'){
     sstCarregarAlertas_();
   }
+  if(name === 'solicitacoes' && typeof solRender_ === 'function'){
+    solRender_(); solCarregar_(true);
+  }
 }
 
 function showSub(module, name){
@@ -5038,6 +5061,7 @@ function showSub(module, name){
   }
   if(stockTabBaseKeys.indexOf(module) !== -1){
     if(name === 'estoque') renderStockEstoque(module);
+    if(name === 'solicitacoes' && typeof solRender_ === 'function'){ solRender_(); solCarregar_(true); }
   }
   if(diarioTabBaseKeys.indexOf(module) !== -1){
     if(name === 'registros') renderDiarioRegistros(module);
@@ -7531,7 +7555,7 @@ async function sstRegistrarAparelho_(){
 function sstPushBotao_(estado){
   const b = document.getElementById('sstPushBtn');
   if(!b) return;
-  const t = { ativo:'🛡️ Alertas SST: ligados', inativo:'🛡️ Alertas SST: desligados', negado:'🛡️ Alertas SST: bloqueados', aguarde:'🛡️ Aguarde…' };
+  const t = { ativo:'🔔 Alertas no celular: ligados', inativo:'🔔 Alertas no celular: desligados', negado:'🔔 Alertas no celular: bloqueados', aguarde:'🔔 Aguarde…' };
   const dica = { ativo:'Toque para DESLIGAR os alertas neste aparelho', inativo:'Toque para LIGAR os alertas neste aparelho', negado:'Bloqueado no navegador — toque para ver como liberar', aguarde:'' };
   b.textContent = t[estado] || t.inativo;
   b.title = dica[estado] || '';
@@ -8070,6 +8094,303 @@ function sstAbrirPeloLink_(){
 window.addEventListener('hashchange', sstAbrirPeloLink_);
 setTimeout(sstAbrirPeloLink_, 1500);
 setTimeout(sstAbrirPeloLink_, 5000);
+</script>
+<script>
+/* ===================== SOLICITAÇÃO DE MATERIAIS (01/12/2026) =====================
+ * Aparece no grupo Operacional (view-solicitacoes) e dentro do Controle de
+ * Almoxarifado (sub-<chave>-solicitacoes). Os dois lugares renderizam o mesmo
+ * conteúdo. Backend: solicitacoes_materiais.gs (ações solListar/solCriar/
+ * solAtender/solRecusar/solCancelar). Celular: push + Telegram + e-mail saem do
+ * servidor; aqui o Dashboard aberto consulta a cada 60 s e avisa na hora. */
+const SOL_ALMOX_KEY = 'custom-1784333030806';
+const SOL_CONTAINERS = ['solicitacoesConteudo', 'solicitacoesConteudo-almox'];
+let SOL = { carregado:false, gestor:false, lista:[], catalogo:[], empreendimentos:[], filtro:'Pendente', novos:[], erro:'' };
+let solTimer_ = null;
+
+async function solPost_(corpo){
+  const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ token: SESSION ? SESSION.token : '' }, corpo)) });
+  const j = await res.json();
+  if(j.error === 'unauthenticated' && typeof handleSessionExpired === 'function'){ handleSessionExpired(); throw new Error('Sessão expirada.'); }
+  if(j.error) throw new Error(j.error);
+  return j;
+}
+function solVistos_(){ try{ return new Set(JSON.parse(localStorage.getItem('sol-vistas') || '[]')); }catch(e){ return new Set(); } }
+function solSalvarVistos_(s){ try{ localStorage.setItem('sol-vistas', JSON.stringify(Array.from(s).slice(-500))); }catch(e){} }
+
+/** Pendentes que o gestor ainda não abriu — alimentam o sino. */
+function solPendentesNaoVistas_(){
+  if(!SOL.gestor) return [];
+  const v = solVistos_();
+  return SOL.lista.filter(s => s.status === 'Pendente' && !v.has(s.id));
+}
+
+async function solCarregar_(silencioso){
+  if(!APPS_SCRIPT_URL || !SESSION) return;
+  try{
+    const j = await solPost_({ action:'solListar' });
+    const antes = new Set(SOL.lista.map(s => s.id));
+    const primeira = !SOL.carregado;
+    SOL.gestor = !!j.gestor; SOL.lista = j.solicitacoes || []; SOL.catalogo = j.catalogo || [];
+    SOL.empreendimentos = j.empreendimentos || []; SOL.carregado = true; SOL.erro = '';
+    if(SOL.gestor && !primeira){
+      const novas = SOL.lista.filter(s => s.status === 'Pendente' && !antes.has(s.id));
+      novas.forEach(solAvisarNaTela_);
+    }
+  }catch(e){
+    SOL.erro = e.message || String(e);
+    if(!silencioso) console.error('Solicitações:', e);
+  }
+  solRender_();
+  if(typeof updateNotifBadge === 'function') updateNotifBadge();
+}
+
+/** Aviso no Dashboard aberto: faixa na tela + notificação do sistema (se permitida). */
+function solAvisarNaTela_(s){
+  const resumo = s.solicitante + ' — ' + (s.itens || []).map(it => it.quantidade + ' ' + it.item).join(', ');
+  const av = document.createElement('div');
+  av.setAttribute('role','alert');
+  av.style.cssText = 'position:fixed;left:16px;right:16px;top:16px;z-index:99999;background:#1f4e79;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 4px 14px rgba(0,0,0,.35)';
+  av.innerHTML = '<span>📦 <b>Nova solicitação de materiais</b><br>' + escapeHtml(resumo) + (s.prioridade === 'Urgente' || s.prioridade === 'Alta' ? ' · <b>' + escapeHtml(s.prioridade) + '</b>' : '') + '</span>';
+  const b = document.createElement('button');
+  b.textContent = 'Abrir';
+  b.style.cssText = 'background:#fff;color:#1f4e79;border:0;border-radius:6px;padding:8px 12px;font-weight:700;cursor:pointer';
+  b.onclick = function(){ av.remove(); solAbrir_(); };
+  av.appendChild(b);
+  document.body.appendChild(av);
+  setTimeout(() => av.remove(), 30000);
+  try{
+    if('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible'){
+      const n = new Notification('📦 Solicitação de materiais', { body: resumo, tag: 'sol-' + s.id, icon: 'icon-192.png' });
+      n.onclick = function(){ window.focus(); solAbrir_(); n.close(); };
+    }
+  }catch(e){}
+  try{ navigator.vibrate && navigator.vibrate([200,100,200]); }catch(e){}
+}
+
+function solIniciar_(){
+  if(!APPS_SCRIPT_URL || !SESSION) return;
+  solCarregar_(true);
+  if(solTimer_) clearInterval(solTimer_);
+  solTimer_ = setInterval(() => { if(document.visibilityState === 'visible' || SOL.gestor) solCarregar_(true); }, 60000);
+}
+
+/** Abre no lugar certo: quem tem o Almoxarifado vai para lá; os demais, para o Operacional. */
+function solAbrir_(){
+  const almox = document.getElementById('view-' + SOL_ALMOX_KEY);
+  const btnOp = document.getElementById('opsub-solicitacoes');
+  const opVisivel = btnOp && btnOp.style.display !== 'none' && (document.getElementById('nav-operacional-group') || {}).style?.display !== 'none';
+  if(almox && (SOL.gestor || !opVisivel)){
+    showView(SOL_ALMOX_KEY);
+    document.querySelectorAll('#view-' + SOL_ALMOX_KEY + ' .subview').forEach(v => v.classList.remove('active'));
+    const sv = document.getElementById('sub-' + SOL_ALMOX_KEY + '-solicitacoes');
+    if(sv) sv.classList.add('active');
+    document.querySelectorAll('#view-' + SOL_ALMOX_KEY + ' .subnav button').forEach(b => b.classList.toggle('active', b.dataset.sub === 'solicitacoes'));
+  }else{
+    showView('solicitacoes');
+  }
+  solRender_();
+}
+
+/* ---------------- renderização ---------------- */
+function solRender_(){
+  SOL_CONTAINERS.forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    if(!SOL.carregado){ el.innerHTML = '<p class="meta">' + (SOL.erro ? 'Erro ao carregar: ' + escapeHtml(SOL.erro) : 'Carregando…') + '</p>'; return; }
+    // O formulário é montado uma vez só: a atualização automática (60 s) não apaga o que está sendo digitado.
+    if(!document.getElementById('sol-' + id + '-itens')){
+      el.innerHTML = solHtmlForm_(id) + '<div id="sol-' + id + '-lista"></div>';
+      solAddLinhaItem_(id);
+    }else{
+      const dl = document.getElementById('sol-' + id + '-cat');
+      if(dl) dl.innerHTML = SOL.catalogo.map(c => '<option value="' + escAttrSol_(c.item) + '">' + escapeHtml(c.item) + ' (saldo ' + c.saldo + ')</option>').join('');
+    }
+    const lista = document.getElementById('sol-' + id + '-lista');
+    // não redesenha a lista enquanto o gestor preenche um atendimento
+    const editando = lista.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
+    if(!editando) lista.innerHTML = solHtmlLista_();
+  });
+  if(SOL.gestor){ // abriu a tela: marca as visíveis como vistas
+    const visivel = SOL_CONTAINERS.some(id => { const el = document.getElementById(id); return el && el.offsetParent !== null; });
+    if(visivel){
+      const v = solVistos_(); SOL.lista.forEach(s => { if(s.status === 'Pendente') v.add(s.id); }); solSalvarVistos_(v);
+      if(typeof updateNotifBadge === 'function') updateNotifBadge();
+    }
+  }
+}
+
+function solOpts_(lista, sel){
+  return lista.map(n => '<option value="' + escAttrSol_(n) + '"' + (n === sel ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join('');
+}
+function escAttrSol_(s){ return escapeHtml(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+function solHtmlForm_(cid){
+  const nomes = (typeof colaboradoresAtivos_ === 'function' ? colaboradoresAtivos_() : []).slice().sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const meuNome = SESSION ? (COLAB_APELIDOS && COLAB_APELIDOS[normalizarChaveTecnico(SESSION.nome)] || SESSION.nome) : '';
+  if(meuNome && nomes.indexOf(meuNome) === -1) nomes.unshift(meuNome);
+  const itensOpts = SOL.catalogo.map(c => '<option value="' + escAttrSol_(c.item) + '">' + escapeHtml(c.item) + ' (saldo ' + c.saldo + ')</option>').join('');
+  const p = 'sol-' + cid + '-';
+  return `
+  <div class="logtable-wrap" style="padding:14px;margin-bottom:16px;">
+    <h3 style="margin:0 0 10px;font-size:15px;">Nova solicitação</h3>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;">
+      <label class="sst-f">Solicitante<select id="${p}solicitante">${solOpts_(nomes, meuNome)}</select></label>
+      <label class="sst-f">Empreendimento / destino<input id="${p}emp" list="${p}emps" placeholder="Ex.: Base, Ceasa Salvador"><datalist id="${p}emps">${solOpts_(['Base / escritório'].concat(SOL.empreendimentos))}</datalist></label>
+      <label class="sst-f">Precisa até<input type="date" id="${p}data"></label>
+      <label class="sst-f">Prioridade<select id="${p}prio">${solOpts_(['Baixa','Normal','Alta','Urgente'], 'Normal')}</select></label>
+    </div>
+    <div style="margin-top:12px;font-size:12px;font-weight:600;color:var(--ink-soft);">Itens</div>
+    <div id="${p}itens"></div>
+    <datalist id="${p}cat">${itensOpts}</datalist>
+    <button class="btn" type="button" onclick="solAddLinhaItem_('${cid}')" style="margin-top:6px;">+ Adicionar item</button>
+    <label class="sst-f" style="margin-top:10px;">Observação<input id="${p}obs" placeholder="Opcional"></label>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+      <button class="btn" type="button" id="${p}enviar" onclick="solEnviar_('${cid}')" style="background:var(--navy,#1f4e79);color:#fff;border-color:var(--navy,#1f4e79);">Enviar solicitação</button>
+      <span class="meta" id="${p}msg"></span>
+    </div>
+    <p class="meta" style="margin:8px 0 0;font-size:11.5px;">Escolha um item do estoque ou digite um nome novo — itens novos vão para aprovação do almoxarifado antes de entrar no catálogo.</p>
+  </div>`;
+}
+
+function solAddLinhaItem_(cid){
+  const box = document.getElementById('sol-' + cid + '-itens');
+  if(!box) return;
+  const d = document.createElement('div');
+  d.className = 'sol-linha';
+  d.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px;';
+  d.innerHTML = `<input class="sol-item" list="sol-${cid}-cat" placeholder="Item (escolha ou digite)" style="flex:3 1 220px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;" oninput="solMarcarNovo_(this)">
+    <input class="sol-qtd" type="number" min="1" step="1" value="1" style="width:80px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:14px;">
+    <input class="sol-un" placeholder="Unidade" style="width:100px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:14px;">
+    <span class="sol-tag" style="font-size:11px;"></span>
+    <button type="button" class="btn" onclick="this.parentNode.remove()" title="Remover item">✕</button>`;
+  box.appendChild(d);
+}
+function solMarcarNovo_(inp){
+  const linha = inp.parentNode, nome = inp.value.trim();
+  const c = SOL.catalogo.find(x => x.item.toLowerCase() === nome.toLowerCase());
+  const tag = linha.querySelector('.sol-tag'), un = linha.querySelector('.sol-un');
+  if(!nome){ tag.textContent = ''; return; }
+  if(c){ tag.innerHTML = '<span class="sst-tag ok">em estoque: ' + c.saldo + '</span>'; if(!un.value) un.value = c.unidade || ''; }
+  else tag.innerHTML = '<span class="sst-tag rv">item novo</span>';
+}
+
+async function solEnviar_(cid){
+  const p = 'sol-' + cid + '-';
+  const msg = document.getElementById(p + 'msg'), btn = document.getElementById(p + 'enviar');
+  const itens = Array.from(document.querySelectorAll('#' + p + 'itens .sol-linha')).map(l => {
+    const nome = l.querySelector('.sol-item').value.trim();
+    const c = SOL.catalogo.find(x => x.item.toLowerCase() === nome.toLowerCase());
+    return { item: c ? c.item : nome, quantidade: Number(l.querySelector('.sol-qtd').value) || 0,
+      unidade: l.querySelector('.sol-un').value.trim(), novo: !c };
+  }).filter(it => it.item);
+  if(!itens.length){ msg.textContent = 'Inclua pelo menos um item.'; return; }
+  if(itens.some(it => it.quantidade <= 0)){ msg.textContent = 'Quantidade precisa ser maior que zero.'; return; }
+  btn.disabled = true; msg.textContent = 'Enviando…';
+  try{
+    await solPost_({ action:'solCriar', solicitacao: {
+      solicitante: document.getElementById(p + 'solicitante').value,
+      empreendimento: document.getElementById(p + 'emp').value,
+      data_necessaria: document.getElementById(p + 'data').value,
+      prioridade: document.getElementById(p + 'prio').value,
+      observacao: document.getElementById(p + 'obs').value, itens: itens } });
+    msg.textContent = ''; btn.disabled = false;
+    document.getElementById(p + 'itens').innerHTML = ''; solAddLinhaItem_(cid);
+    ['emp','data','obs'].forEach(k => { document.getElementById(p + k).value = ''; });
+    document.getElementById(p + 'prio').value = 'Normal';
+    alert('Solicitação enviada. O almoxarifado foi avisado.');
+    SOL.filtro = 'Pendente';
+    await solCarregar_();
+  }catch(e){ msg.textContent = 'Erro: ' + e.message; btn.disabled = false; }
+}
+
+const SOL_COR = { 'Pendente':'rv', 'Atendida':'ok', 'Atendida parcialmente':'ok', 'Recusada':'na', 'Cancelada':'fp' };
+function solHtmlLista_(){
+  const filtros = ['Pendente','Atendida','Recusada','Cancelada','Todas'];
+  const lista = SOL.lista.filter(s => SOL.filtro === 'Todas' || s.status === SOL.filtro || (SOL.filtro === 'Atendida' && s.status === 'Atendida parcialmente'));
+  const cont = st => SOL.lista.filter(s => s.status === st || (st === 'Atendida' && s.status === 'Atendida parcialmente')).length;
+  const botoes = filtros.map(f => `<button class="btn${SOL.filtro===f?' active':''}" style="${SOL.filtro===f?'background:var(--navy,#1f4e79);color:#fff;':''}" onclick="SOL.filtro='${f}';solRender_()">${f}${f!=='Todas'?' ('+cont(f)+')':''}</button>`).join(' ');
+  const cards = lista.map(solHtmlCard_).join('') || '<p class="meta">Nenhuma solicitação nesta situação.</p>';
+  return `<h3 style="font-size:15px;margin:4px 0 8px;">${SOL.gestor ? 'Solicitações recebidas' : 'Minhas solicitações'}</h3>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${botoes}<button class="btn" onclick="solCarregar_()">↻ Atualizar</button></div>${cards}`;
+}
+
+function solDataBr_(s){ const m = String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/); return m ? m[3]+'/'+m[2]+'/'+m[1]+(m[4]?' '+m[4]+':'+m[5]:'') : ''; }
+
+function solHtmlCard_(s){
+  const pend = s.status === 'Pendente';
+  const saldo = nome => { const c = SOL.catalogo.find(x => x.item === nome); return c ? c.saldo : null; };
+  const linhas = (s.itens || []).map((it, i) => {
+    const sd = saldo(it.item);
+    let dir = '';
+    if(pend && SOL.gestor){
+      dir = `<input type="number" min="0" step="1" value="${Math.min(it.quantidade, sd != null && sd > 0 ? sd : it.quantidade)}" data-sol="${s.id}" data-idx="${i}" class="sol-ent" style="width:70px;padding:5px;border:1px solid var(--line);border-radius:6px;">` +
+        (it.novo ? ` <label style="font-size:11.5px;"><input type="checkbox" class="sol-cad" data-sol="${s.id}" data-idx="${i}"> aprovar e cadastrar no catálogo</label>` : '');
+    }else if(it.entregue !== undefined){
+      dir = '<b>' + it.entregue + '</b> entregue(s)' + (it.cadastrado ? ' · cadastrado no catálogo' : '') + (it.recusado ? ' · item novo não aprovado' : '');
+    }
+    return `<tr><td>${escapeHtml(it.item)}${it.novo ? ' <span class="sst-tag rv">item novo</span>' : ''}</td>
+      <td>${it.quantidade}${it.unidade ? ' ' + escapeHtml(it.unidade) : ''}</td>
+      <td>${sd == null ? '—' : sd}</td><td>${dir}</td></tr>`;
+  }).join('');
+  const prio = s.prioridade === 'Urgente' || s.prioridade === 'Alta' ? `<span class="sst-tag na">${escapeHtml(s.prioridade)}</span>` : `<span class="sst-tag">${escapeHtml(s.prioridade||'Normal')}</span>`;
+  const acoes = pend ? (SOL.gestor
+      ? `<div class="sst-aval"><input id="sol-resp-${s.id}" placeholder="Resposta / motivo (obrigatório para recusar)">
+          <button class="btn" style="background:var(--sage,#3a7d44);color:#fff;" onclick="solAtender_('${s.id}')">Atender e lançar saída</button>
+          <button class="btn" style="background:var(--red);color:#fff;" onclick="solRecusar_('${s.id}')">Recusar</button></div>`
+      : '') + ((!SOL.gestor || (SESSION && String(s.criado_por_email).toLowerCase() === String(SESSION.email).toLowerCase())) ? `<button class="btn" style="margin-top:8px;" onclick="solCancelar_('${s.id}')">Cancelar solicitação</button>` : '')
+    : '';
+  return `<div class="sst-card" style="border-left-color:${pend ? 'var(--amber)' : 'var(--line)'}">
+    <div class="sst-top"><span class="sst-tit">#${escapeHtml(s.id)} · ${escapeHtml(s.solicitante)}</span>
+      <span><span class="sst-tag ${SOL_COR[s.status]||''}">${escapeHtml(s.status)}</span> ${prio}</span></div>
+    <div class="sst-meta">Criada em ${solDataBr_(s.criado_em)}${s.empreendimento ? ' · Destino: ' + escapeHtml(s.empreendimento) : ''}${s.data_necessaria ? ' · Precisa até ' + solDataBr_(s.data_necessaria) : ''}</div>
+    <table class="logtable" style="margin-top:8px;"><thead><tr><th>Item</th><th>Pedido</th><th>Saldo</th><th>${pend && SOL.gestor ? 'Entregar' : 'Atendimento'}</th></tr></thead><tbody>${linhas}</tbody></table>
+    ${s.observacao ? '<div class="sst-obs">' + escapeHtml(s.observacao) + '</div>' : ''}
+    ${!pend && (s.atendido_por || s.resposta) ? '<div class="sst-meta">' + escapeHtml(s.status) + ' por ' + escapeHtml(s.atendido_por) + ' em ' + solDataBr_(s.atendido_em) + (s.resposta ? ' — ' + escapeHtml(s.resposta) : '') + '</div>' : ''}
+    ${acoes}</div>`;
+}
+
+/* ---------------- ações ---------------- */
+async function solAtender_(id){
+  const s = SOL.lista.find(x => x.id === id); if(!s) return;
+  const entregas = (s.itens || []).map((it, i) => {
+    const q = document.querySelector('.sol-ent[data-sol="' + id + '"][data-idx="' + i + '"]');
+    const c = document.querySelector('.sol-cad[data-sol="' + id + '"][data-idx="' + i + '"]');
+    return { indice: i, quantidade: q ? Number(q.value) || 0 : 0, cadastrar: !!(c && c.checked) };
+  });
+  const semCad = s.itens.some((it, i) => it.novo && !entregas[i].cadastrar && entregas[i].quantidade > 0);
+  if(semCad && !confirm('Há item novo sem aprovação de cadastro: ele NÃO será entregue. Continuar?')) return;
+  const resumo = s.itens.map((it, i) => '• ' + it.item + ': ' + (it.novo && !entregas[i].cadastrar ? 0 : entregas[i].quantidade)).join('\n');
+  if(!confirm('Lançar SAÍDA no estoque:\n' + resumo + '\n\nConfirmar atendimento?')) return;
+  try{
+    const r = await solPost_({ action:'solAtender', id: id, entregas: entregas, resposta: (document.getElementById('sol-resp-' + id) || {}).value || '' });
+    // mantém o Almoxarifado aberto em dia sem recarregar a página
+    if(logData[SOL_ALMOX_KEY + '-saida']) (r.saidas || []).forEach(x => logData[SOL_ALMOX_KEY + '-saida'].push(x));
+    if(logData[SOL_ALMOX_KEY + '-itens']) (r.cadastrados || []).forEach((nome, k) => logData[SOL_ALMOX_KEY + '-itens'].push({ id: Date.now() + k, item: nome, unidade: 'Un.', localizacao: 'Almoxarifado', observacao: 'Cadastrado via solicitação #' + id }));
+    if(typeof renderStockEstoque === 'function') renderStockEstoque(SOL_ALMOX_KEY);
+    await solCarregar_();
+  }catch(e){ alert('Erro: ' + e.message); }
+}
+async function solRecusar_(id){
+  const motivo = ((document.getElementById('sol-resp-' + id) || {}).value || '').trim();
+  if(!motivo){ alert('Escreva o motivo da recusa no campo de resposta.'); return; }
+  if(!confirm('Recusar a solicitação #' + id + '?')) return;
+  try{ await solPost_({ action:'solRecusar', id: id, resposta: motivo }); await solCarregar_(); }catch(e){ alert('Erro: ' + e.message); }
+}
+async function solCancelar_(id){
+  if(!confirm('Cancelar a solicitação #' + id + '?')) return;
+  try{ await solPost_({ action:'solCancelar', id: id }); await solCarregar_(); }catch(e){ alert('Erro: ' + e.message); }
+}
+
+/* Abre pela notificação (link #solicitacoes). */
+function solAbrirPeloLink_(){
+  if(location.hash !== '#solicitacoes') return;
+  const r = document.getElementById('appRoot');
+  if(SESSION && r && r.style.display === 'block') solAbrir_();
+}
+window.addEventListener('hashchange', solAbrirPeloLink_);
+setTimeout(solAbrirPeloLink_, 2500);
+setTimeout(solAbrirPeloLink_, 6000);
 </script>
 </body>
 </html>
