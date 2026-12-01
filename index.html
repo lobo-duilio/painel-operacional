@@ -27,12 +27,14 @@
   :root{
     --navy:#122238;
     --navy-2:#1B3554;
-    --steel:#2E6DA4;
-    --steel-light:#DCE9F5;
+    --steel:#1677B0;          /* azul Spizaetus (#1F96D8) escurecido p/ contraste em texto */
+    --steel-light:#DDF0FA;
+    --brand-green:#85C146;    /* verde da logo */
+    --brand-blue:#1F96D8;     /* azul da logo */
     --amber:#C97A2B;
     --amber-light:#F7E6CF;
-    --sage:#3E8760;
-    --sage-light:#DCEEE2;
+    --sage:#457F25;           /* verde Spizaetus escurecido p/ contraste */
+    --sage-light:#E8F4DC;
     --gray:#8A8F98;
     --gray-light:#E7E7E4;
     --red:#B24A3C;
@@ -49,7 +51,7 @@
   .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 60px;}
 
   .topbar{
-    background:var(--navy);
+    background:linear-gradient(90deg,var(--brand-green),var(--brand-blue)) left bottom/100% 4px no-repeat, var(--navy);
     color:#fff;
     border-radius:14px;
     padding:26px 30px;
@@ -117,7 +119,7 @@
   }
   .mainnav button.active{
     color:var(--navy);
-    border-bottom:3px solid var(--steel);
+    border-bottom:3px solid var(--brand-green);
   }
   #nav-add-tab{
     color:var(--steel);
@@ -867,7 +869,7 @@
   }
   .login-logo{display:block;width:150px;max-width:60%;height:auto;margin:0 auto 14px;}
   .topbar-brand{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
-  .topbar-logo{height:64px;width:auto;background:#fff;border-radius:10px;padding:6px 10px;}
+  .topbar-logo{height:64px;width:auto;display:block;}
   @media (max-width:600px){.topbar-logo{height:46px;}}
   .login-title{
     font-size:22px;
