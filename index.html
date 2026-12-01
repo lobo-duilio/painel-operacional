@@ -8520,8 +8520,8 @@ function solHtmlCard_(s){
         <button class="sol-btn sucesso" onclick="solAtender_('${s.id}')">✓ Atender e lançar saída</button>
         <button class="sol-btn perigo" onclick="solRecusar_('${s.id}')">Recusar</button>` : ''}
       ${(!SOL.gestor || meu) ? `<button class="sol-btn" onclick="solCancelar_('${s.id}')">Cancelar</button>` : ''}
-      ${SOL.gestor ? `<button class="sol-btn perigo sol-excluir" onclick="solExcluir_('${s.id}')" title="Apagar esta solicitação da planilha">🗑 Excluir</button>` : ''}
-    </div>` : (SOL.gestor ? `<div class="sol-card-acoes"><button class="sol-btn perigo sol-excluir" onclick="solExcluir_('${s.id}')" title="Apagar esta solicitação da planilha">🗑 Excluir</button></div>` : '');
+      ${solEhAdm_() ? `<button class="sol-btn perigo sol-excluir" onclick="solExcluir_('${s.id}')" title="Apagar esta solicitação da planilha">🗑 Excluir</button>` : ''}
+    </div>` : (solEhAdm_() ? `<div class="sol-card-acoes"><button class="sol-btn perigo sol-excluir" onclick="solExcluir_('${s.id}')" title="Apagar esta solicitação da planilha">🗑 Excluir</button></div>` : '');
   return `<div class="sol-card st-${SOL_COR[s.status]||''}">
     <div class="sol-card-top">
       <div class="sol-av">${escapeHtml(String(s.solicitante||'?').trim().charAt(0).toUpperCase())}</div>
@@ -8564,7 +8564,9 @@ async function solRecusar_(id){
   if(!confirm('Recusar a solicitação #' + id + '?')) return;
   try{ await solPost_({ action:'solRecusar', id: id, resposta: motivo }); await solCarregar_(); }catch(e){ alert('Erro: ' + e.message); }
 }
+function solEhAdm_(){ return !!(SESSION && SESSION.papel === 'adm'); }
 async function solExcluir_(id){
+  if(!solEhAdm_()){ alert('Somente administradores podem excluir solicitações.'); return; }
   const s = SOL.lista.find(x => x.id === id); if(!s) return;
   const lancou = /^Atendida/.test(s.status);
   if(!confirm('EXCLUIR definitivamente a solicitação #' + id + ' (' + s.solicitante + ', ' + s.status + ')?\n\nEla será apagada da planilha e não poderá ser recuperada.' +
