@@ -2032,7 +2032,7 @@ function applyTabAccess(){
 
   OPERACIONAL_GROUP_IDS.forEach(function(tabId){
     const innerBtn = document.getElementById('opsub-' + tabId);
-    if(innerBtn) innerBtn.style.display = (allowed.indexOf(tabId) !== -1 || tabId === 'solicitacoes') ? '' : 'none';
+    if(innerBtn) innerBtn.style.display = (allowed.indexOf(tabId) !== -1) ? '' : 'none';
   });
 
   const coordBtn = document.getElementById('nav-coordenacao-group');
@@ -2197,6 +2197,7 @@ function getTabOptionsList(){
     { id: 'armadilhas', label: 'Operacional › Armadilhas' },
     { id: 'auditoria', label: 'Operacional › Auditoria' },
     { id: 'contratos', label: 'Operacional › Contratos' },
+    { id: 'solicitacoes', label: 'Operacional › Solicitação de Materiais' },
     { id: 'coordenacao', label: 'Operacional II › Checklist veicular' }
   ];
   customTabsRegistry.forEach(t => options.push({ id: t.key, label: t.label }));
