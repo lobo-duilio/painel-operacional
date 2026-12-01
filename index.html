@@ -1013,6 +1013,88 @@
     margin-right:10px;
   }
   .user-row .u-role.role-adm{background:var(--amber-light);color:#8A5A1E;}
+  /* ===== Solicitação de Materiais ===== */
+  .sol-form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:22px;box-shadow:0 1px 3px rgba(18,34,56,.05);}
+  .sol-form-head{display:flex;gap:12px;align-items:center;margin-bottom:14px;}
+  .sol-form-head b{display:block;font-size:16px;color:var(--navy);}
+  .sol-form-head small{color:var(--ink-soft);font-size:12.5px;}
+  .sol-ico{width:38px;height:38px;border-radius:10px;background:var(--steel-light);display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto;}
+  .sol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;}
+  .sol-f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--ink-soft);}
+  .sol-f input,.sol-f select{padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px;font-weight:400;color:var(--ink);background:#fff;min-height:42px;}
+  .sol-f input:focus,.sol-f select:focus,.sol-linha input:focus{outline:2px solid var(--steel-light);border-color:var(--steel);}
+  .sol-sec{margin:18px 0 8px;font-size:13px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:8px;}
+  .sol-cont{background:var(--navy);color:#fff;border-radius:20px;padding:1px 9px;font-size:11.5px;}
+  .sol-itens-head,.sol-linha{display:grid;grid-template-columns:minmax(0,1fr) 128px 90px 130px 36px;gap:8px;align-items:center;}
+  .sol-itens-head{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);padding:0 10px 4px;}
+  .sol-itens{display:flex;flex-direction:column;gap:8px;}
+  .sol-linha{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--gray-light);border-radius:10px;padding:8px 10px;transition:border-color .15s;}
+  .sol-linha.ok{border-left-color:var(--sage);} .sol-linha.zerado{border-left-color:var(--amber);} .sol-linha.novo{border-left-color:var(--steel);}
+  .sol-linha input{padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;min-width:0;min-height:40px;}
+  .sol-qtd-box{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;}
+  .sol-qtd-box button{border:0;background:var(--gray-light);width:34px;font-size:17px;cursor:pointer;color:var(--ink);}
+  .sol-qtd-box button:active{background:var(--steel-light);}
+  .sol-qtd-box input{border:0;border-radius:0;text-align:center;width:100%;-moz-appearance:textfield;font-weight:700;}
+  .sol-qtd-box input::-webkit-inner-spin-button{-webkit-appearance:none;}
+  .sol-rm{border:0;background:transparent;color:var(--ink-soft);font-size:15px;cursor:pointer;border-radius:8px;height:36px;}
+  .sol-rm:hover{background:var(--red-light);color:var(--red);}
+  .sol-add{margin-top:10px;width:100%;border:1.5px dashed var(--line);background:transparent;border-radius:10px;padding:10px;color:var(--steel);font-weight:700;font-size:13.5px;cursor:pointer;}
+  .sol-add:hover{border-color:var(--steel);background:var(--steel-light);}
+  .sol-actions{display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap;}
+  .sol-dica{margin:12px 0 0;font-size:12px;color:var(--ink-soft);background:var(--bg);border-radius:8px;padding:8px 10px;}
+  .sol-btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:9px 14px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:40px;}
+  .sol-btn:hover{border-color:var(--ink-soft);}
+  .sol-btn.primario{background:var(--navy);border-color:var(--navy);color:#fff;padding:11px 22px;}
+  .sol-btn.sucesso{background:var(--sage);border-color:var(--sage);color:#fff;}
+  .sol-btn.perigo{background:#fff;border-color:var(--red);color:var(--red);}
+  .sol-btn:disabled{opacity:.55;cursor:wait;}
+  .sol-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;background:var(--gray-light);color:var(--ink-soft);}
+  .sol-chip.ok{background:var(--sage-light);color:var(--sage);} .sol-chip.alerta,.sol-chip.parc{background:var(--amber-light);color:var(--amber);}
+  .sol-chip.novo,.sol-chip.info{background:var(--steel-light);color:var(--steel);} .sol-chip.rec{background:var(--red-light);color:var(--red);}
+  .sol-chip.pend{background:#FFF4D6;color:#8A6200;}
+  .sol-lista-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;}
+  .sol-lista-head h3{margin:0;font-size:16px;color:var(--navy);}
+  .sol-filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
+  .sol-filtro{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 13px;font-size:12.5px;font-weight:600;color:var(--ink-soft);cursor:pointer;}
+  .sol-filtro span{background:var(--gray-light);border-radius:10px;padding:0 7px;margin-left:3px;font-size:11px;}
+  .sol-filtro.ativo{background:var(--navy);color:#fff;border-color:var(--navy);} .sol-filtro.ativo span{background:rgba(255,255,255,.2);}
+  .sol-cards{display:flex;flex-direction:column;gap:12px;}
+  .sol-vazio{text-align:center;padding:30px;color:var(--ink-soft);background:var(--panel);border:1px dashed var(--line);border-radius:12px;}
+  .sol-card{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--gray);border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(18,34,56,.05);}
+  .sol-card.st-pend{border-top-color:#E0A400;} .sol-card.st-ok{border-top-color:var(--sage);} .sol-card.st-parc{border-top-color:var(--amber);}
+  .sol-card.st-rec{border-top-color:var(--red);} .sol-card.st-canc{opacity:.75;}
+  .sol-card-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+  .sol-av{width:40px;height:40px;border-radius:50%;background:var(--navy-2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto;}
+  .sol-card-tit{flex:1 1 160px;min-width:0;} .sol-card-tit b{display:block;font-size:15px;}
+  .sol-card-tit small{color:var(--ink-soft);font-size:12px;}
+  .sol-card-chips{display:flex;gap:6px;flex-wrap:wrap;}
+  .sol-card-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--ink-soft);margin:12px 0 10px;}
+  .sol-its{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+  .sol-it{display:grid;grid-template-columns:minmax(0,1fr) 72px 130px minmax(0,1.1fr);gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);}
+  .sol-it:first-child{border-top:0;} .sol-it.novo{background:#F4F8FC;}
+  .sol-it-nome b{font-size:14px;word-break:break-word;}
+  .sol-it-num{text-align:center;line-height:1.1;} .sol-qtd-big{display:block;font-size:20px;font-weight:800;color:var(--navy);}
+  .sol-it-num small,.sol-it-saldo small,.sol-it-dir small{font-size:11.5px;color:var(--ink-soft);}
+  .sol-it-dir{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+  .sol-ent-box{display:flex;align-items:center;gap:8px;} .sol-ent-box label{font-size:12px;font-weight:600;color:var(--ink-soft);}
+  .sol-ent{width:76px;padding:8px;border:1.5px solid var(--sage);border-radius:8px;font-size:15px;font-weight:700;text-align:center;}
+  .sol-cad-lbl{font-size:12px;color:var(--steel);font-weight:600;display:flex;gap:6px;align-items:center;cursor:pointer;}
+  .sol-barra{width:100%;max-width:180px;height:7px;background:var(--gray-light);border-radius:6px;overflow:hidden;}
+  .sol-barra i{display:block;height:100%;background:var(--sage);}
+  .sol-obs{margin-top:10px;font-size:13px;background:var(--bg);border-radius:9px;padding:10px 12px;white-space:pre-wrap;word-break:break-word;}
+  .sol-resp{margin-top:10px;font-size:12.5px;color:var(--ink-soft);border-left:3px solid var(--line);padding:4px 10px;}
+  .sol-card-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);}
+  .sol-card-acoes input{flex:1 1 240px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;font-size:13.5px;min-height:40px;}
+  @media (max-width:720px){
+    .sol-itens-head{display:none;}
+    .sol-linha{grid-template-columns:1fr 1fr 36px;grid-template-areas:"item item rm" "qtd un un" "tag tag tag";}
+    .sol-linha .sol-item{grid-area:item;} .sol-linha .sol-qtd-box{grid-area:qtd;} .sol-linha .sol-un{grid-area:un;}
+    .sol-linha .sol-tag{grid-area:tag;} .sol-linha .sol-rm{grid-area:rm;}
+    .sol-it{grid-template-columns:1fr auto;grid-template-areas:"nome num" "saldo num" "dir dir";gap:6px 10px;}
+    .sol-it-nome{grid-area:nome;} .sol-it-num{grid-area:num;} .sol-it-saldo{grid-area:saldo;} .sol-it-dir{grid-area:dir;}
+    .sol-it-dir:empty{display:none;}
+    .sol-card-acoes .sol-btn{flex:1 1 auto;}
+  }
 </style>
 <style>
 /* Gráficos da aba Alertas SST (03/11/2026) */
@@ -8204,7 +8286,7 @@ function solRender_(){
       solAddLinhaItem_(id);
     }else{
       const dl = document.getElementById('sol-' + id + '-cat');
-      if(dl) dl.innerHTML = SOL.catalogo.map(c => '<option value="' + escAttrSol_(c.item) + '">' + escapeHtml(c.item) + ' (saldo ' + c.saldo + ')</option>').join('');
+      if(dl) dl.innerHTML = solCatOpts_();
     }
     const lista = document.getElementById('sol-' + id + '-lista');
     // não redesenha a lista enquanto o gestor preenche um atendimento
@@ -8229,124 +8311,136 @@ function solHtmlForm_(cid){
   const nomes = (typeof colaboradoresAtivos_ === 'function' ? colaboradoresAtivos_() : []).slice().sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const meuNome = SESSION ? (COLAB_APELIDOS && COLAB_APELIDOS[normalizarChaveTecnico(SESSION.nome)] || SESSION.nome) : '';
   if(meuNome && nomes.indexOf(meuNome) === -1) nomes.unshift(meuNome);
-  const itensOpts = SOL.catalogo.map(c => '<option value="' + escAttrSol_(c.item) + '">' + escapeHtml(c.item) + ' (saldo ' + c.saldo + ')</option>').join('');
   const p = 'sol-' + cid + '-';
   return `
-  <div class="logtable-wrap" style="padding:14px;margin-bottom:16px;">
-    <h3 style="margin:0 0 10px;font-size:15px;">Nova solicitação</h3>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;">
-      <label class="sst-f">Solicitante<select id="${p}solicitante">${solOpts_(nomes, meuNome)}</select></label>
-      <label class="sst-f">Empreendimento / destino<input id="${p}emp" list="${p}emps" placeholder="Ex.: Base, Ceasa Salvador"><datalist id="${p}emps">${solOpts_(['Base / escritório'].concat(SOL.empreendimentos))}</datalist></label>
-      <label class="sst-f">Precisa até<input type="date" id="${p}data"></label>
-      <label class="sst-f">Prioridade<select id="${p}prio">${solOpts_(['Baixa','Normal','Alta','Urgente'], 'Normal')}</select></label>
+  <div class="sol-form">
+    <div class="sol-form-head"><span class="sol-ico">📝</span><div><b>Nova solicitação</b><small>Preencha quem pede, para onde vai e os itens.</small></div></div>
+    <div class="sol-grid">
+      <label class="sol-f">Solicitante<select id="${p}solicitante">${solOpts_(nomes, meuNome)}</select></label>
+      <label class="sol-f">Empreendimento / destino<input id="${p}emp" list="${p}emps" placeholder="Ex.: Base, Ceasa Salvador"><datalist id="${p}emps">${solOpts_(['Base / escritório'].concat(SOL.empreendimentos))}</datalist></label>
+      <label class="sol-f">Precisa até<input type="date" id="${p}data"></label>
+      <label class="sol-f">Prioridade<select id="${p}prio">${solOpts_(['Baixa','Normal','Alta','Urgente'], 'Normal')}</select></label>
     </div>
-    <div style="margin-top:12px;font-size:12px;font-weight:600;color:var(--ink-soft);">Itens</div>
-    <div id="${p}itens"></div>
-    <datalist id="${p}cat">${itensOpts}</datalist>
-    <button class="btn" type="button" onclick="solAddLinhaItem_('${cid}')" style="margin-top:6px;">+ Adicionar item</button>
-    <label class="sst-f" style="margin-top:10px;">Observação<input id="${p}obs" placeholder="Opcional"></label>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
-      <button class="btn" type="button" id="${p}enviar" onclick="solEnviar_('${cid}')" style="background:var(--navy,#1f4e79);color:#fff;border-color:var(--navy,#1f4e79);">Enviar solicitação</button>
+    <div class="sol-sec">Itens solicitados <span id="${p}cont" class="sol-cont">0</span></div>
+    <div class="sol-itens-head"><span>Item</span><span>Qtd.</span><span>Unidade</span><span>Situação</span><span></span></div>
+    <div id="${p}itens" class="sol-itens"></div>
+    <datalist id="${p}cat">${solCatOpts_()}</datalist>
+    <button class="sol-add" type="button" onclick="solAddLinhaItem_('${cid}')">＋ Adicionar outro item</button>
+    <label class="sol-f" style="margin-top:12px;">Observação<input id="${p}obs" placeholder="Opcional — ex.: tamanho da bota, cor, urgência do campo"></label>
+    <div class="sol-actions">
+      <button class="sol-btn primario" type="button" id="${p}enviar" onclick="solEnviar_('${cid}')">Enviar solicitação</button>
       <span class="meta" id="${p}msg"></span>
     </div>
-    <p class="meta" style="margin:8px 0 0;font-size:11.5px;">Escolha um item do estoque ou digite um nome novo — itens novos vão para aprovação do almoxarifado antes de entrar no catálogo.</p>
+    <p class="sol-dica">💡 Comece a digitar e escolha um item do estoque. Se não existir, digite o nome — ele vai como <b>item novo</b> para aprovação do almoxarifado.</p>
   </div>`;
 }
-
+function solCatOpts_(){
+  return SOL.catalogo.map(c => '<option value="' + escAttrSol_(c.item) + '">' + (c.saldo > 0 ? 'Em estoque: ' + c.saldo : 'Sem saldo') + (c.unidade ? ' · ' + escapeHtml(c.unidade) : '') + '</option>').join('');
+}
+function solContar_(cid){
+  const n = document.querySelectorAll('#sol-' + cid + '-itens .sol-linha').length;
+  const el = document.getElementById('sol-' + cid + '-cont'); if(el) el.textContent = n;
+}
 function solAddLinhaItem_(cid){
   const box = document.getElementById('sol-' + cid + '-itens');
   if(!box) return;
   const d = document.createElement('div');
   d.className = 'sol-linha';
-  d.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px;';
-  d.innerHTML = `<input class="sol-item" list="sol-${cid}-cat" placeholder="Item (escolha ou digite)" style="flex:3 1 220px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;" oninput="solMarcarNovo_(this)">
-    <input class="sol-qtd" type="number" min="1" step="1" value="1" style="width:80px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:14px;">
-    <input class="sol-un" placeholder="Unidade" style="width:100px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:14px;">
-    <span class="sol-tag" style="font-size:11px;"></span>
-    <button type="button" class="btn" onclick="this.parentNode.remove()" title="Remover item">✕</button>`;
+  d.innerHTML = `<input class="sol-item" list="sol-${cid}-cat" placeholder="Buscar item do estoque ou digitar novo…" oninput="solMarcarNovo_(this)" aria-label="Item">
+    <div class="sol-qtd-box"><button type="button" onclick="solQtd_(this,-1)" aria-label="Diminuir">−</button><input class="sol-qtd" type="number" min="1" step="1" value="1" aria-label="Quantidade"><button type="button" onclick="solQtd_(this,1)" aria-label="Aumentar">+</button></div>
+    <input class="sol-un" placeholder="Un." aria-label="Unidade">
+    <span class="sol-tag"><span class="sol-chip neutro">—</span></span>
+    <button type="button" class="sol-rm" onclick="const c=this.closest('.sol-itens');this.parentNode.remove();solContar_('${cid}')" title="Remover item">✕</button>`;
   box.appendChild(d);
+  solContar_(cid);
+}
+function solQtd_(btn, delta){
+  const inp = btn.parentNode.querySelector('.sol-qtd');
+  inp.value = Math.max(1, (Number(inp.value) || 1) + delta);
 }
 function solMarcarNovo_(inp){
   const linha = inp.parentNode, nome = inp.value.trim();
   const c = SOL.catalogo.find(x => x.item.toLowerCase() === nome.toLowerCase());
   const tag = linha.querySelector('.sol-tag'), un = linha.querySelector('.sol-un');
-  if(!nome){ tag.textContent = ''; return; }
-  if(c){ tag.innerHTML = '<span class="sst-tag ok">em estoque: ' + c.saldo + '</span>'; if(!un.value) un.value = c.unidade || ''; }
-  else tag.innerHTML = '<span class="sst-tag rv">item novo</span>';
+  linha.classList.remove('novo','ok','zerado');
+  if(!nome){ tag.innerHTML = '<span class="sol-chip neutro">—</span>'; return; }
+  if(c){
+    linha.classList.add(c.saldo > 0 ? 'ok' : 'zerado');
+    tag.innerHTML = c.saldo > 0 ? '<span class="sol-chip ok">✓ Estoque: ' + c.saldo + '</span>' : '<span class="sol-chip alerta">Sem saldo</span>';
+    if(!un.value) un.value = c.unidade || '';
+  }else{
+    linha.classList.add('novo');
+    tag.innerHTML = '<span class="sol-chip novo">★ Item novo</span>';
+  }
 }
 
-async function solEnviar_(cid){
-  const p = 'sol-' + cid + '-';
-  const msg = document.getElementById(p + 'msg'), btn = document.getElementById(p + 'enviar');
-  const itens = Array.from(document.querySelectorAll('#' + p + 'itens .sol-linha')).map(l => {
-    const nome = l.querySelector('.sol-item').value.trim();
-    const c = SOL.catalogo.find(x => x.item.toLowerCase() === nome.toLowerCase());
-    return { item: c ? c.item : nome, quantidade: Number(l.querySelector('.sol-qtd').value) || 0,
-      unidade: l.querySelector('.sol-un').value.trim(), novo: !c };
-  }).filter(it => it.item);
-  if(!itens.length){ msg.textContent = 'Inclua pelo menos um item.'; return; }
-  if(itens.some(it => it.quantidade <= 0)){ msg.textContent = 'Quantidade precisa ser maior que zero.'; return; }
-  btn.disabled = true; msg.textContent = 'Enviando…';
-  try{
-    await solPost_({ action:'solCriar', solicitacao: {
-      solicitante: document.getElementById(p + 'solicitante').value,
-      empreendimento: document.getElementById(p + 'emp').value,
-      data_necessaria: document.getElementById(p + 'data').value,
-      prioridade: document.getElementById(p + 'prio').value,
-      observacao: document.getElementById(p + 'obs').value, itens: itens } });
-    msg.textContent = ''; btn.disabled = false;
-    document.getElementById(p + 'itens').innerHTML = ''; solAddLinhaItem_(cid);
-    ['emp','data','obs'].forEach(k => { document.getElementById(p + k).value = ''; });
-    document.getElementById(p + 'prio').value = 'Normal';
-    alert('Solicitação enviada. O almoxarifado foi avisado.');
-    SOL.filtro = 'Pendente';
-    await solCarregar_();
-  }catch(e){ msg.textContent = 'Erro: ' + e.message; btn.disabled = false; }
-}
-
-const SOL_COR = { 'Pendente':'rv', 'Atendida':'ok', 'Atendida parcialmente':'ok', 'Recusada':'na', 'Cancelada':'fp' };
+const SOL_COR = { 'Pendente':'pend', 'Atendida':'ok', 'Atendida parcialmente':'parc', 'Recusada':'rec', 'Cancelada':'canc' };
+const SOL_ICO = { 'Pendente':'⏳', 'Atendida':'✅', 'Atendida parcialmente':'◐', 'Recusada':'❌', 'Cancelada':'⊘' };
 function solHtmlLista_(){
   const filtros = ['Pendente','Atendida','Recusada','Cancelada','Todas'];
-  const lista = SOL.lista.filter(s => SOL.filtro === 'Todas' || s.status === SOL.filtro || (SOL.filtro === 'Atendida' && s.status === 'Atendida parcialmente'));
-  const cont = st => SOL.lista.filter(s => s.status === st || (st === 'Atendida' && s.status === 'Atendida parcialmente')).length;
-  const botoes = filtros.map(f => `<button class="btn${SOL.filtro===f?' active':''}" style="${SOL.filtro===f?'background:var(--navy,#1f4e79);color:#fff;':''}" onclick="SOL.filtro='${f}';solRender_()">${f}${f!=='Todas'?' ('+cont(f)+')':''}</button>`).join(' ');
-  const cards = lista.map(solHtmlCard_).join('') || '<p class="meta">Nenhuma solicitação nesta situação.</p>';
-  return `<h3 style="font-size:15px;margin:4px 0 8px;">${SOL.gestor ? 'Solicitações recebidas' : 'Minhas solicitações'}</h3>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${botoes}<button class="btn" onclick="solCarregar_()">↻ Atualizar</button></div>${cards}`;
+  const casa = (s, f) => f === 'Todas' || s.status === f || (f === 'Atendida' && s.status === 'Atendida parcialmente');
+  const lista = SOL.lista.filter(s => casa(s, SOL.filtro));
+  const botoes = filtros.map(f => `<button class="sol-filtro${SOL.filtro===f?' ativo':''}" onclick="SOL.filtro='${f}';solRender_()">${f}${f!=='Todas'?' <span>'+SOL.lista.filter(s=>casa(s,f)).length+'</span>':''}</button>`).join('');
+  const cards = lista.map(solHtmlCard_).join('') || '<div class="sol-vazio">📭 Nenhuma solicitação nesta situação.</div>';
+  return `<div class="sol-lista-head"><h3>${SOL.gestor ? 'Solicitações recebidas' : 'Minhas solicitações'}</h3>
+      <button class="sol-btn" onclick="solCarregar_()">↻ Atualizar</button></div>
+    <div class="sol-filtros">${botoes}</div><div class="sol-cards">${cards}</div>`;
 }
 
 function solDataBr_(s){ const m = String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/); return m ? m[3]+'/'+m[2]+'/'+m[1]+(m[4]?' '+m[4]+':'+m[5]:'') : ''; }
+function solPrazo_(s){
+  if(!s.data_necessaria || s.status !== 'Pendente') return '';
+  const d = typeof diasDesde === 'function' ? diasDesde(s.data_necessaria) : null;
+  if(d == null) return '';
+  if(d > 0) return '<span class="sol-chip rec">Atrasada ' + d + 'd</span>';
+  if(d === 0) return '<span class="sol-chip alerta">Para hoje</span>';
+  if(d >= -2) return '<span class="sol-chip alerta">Em ' + (-d) + 'd</span>';
+  return '';
+}
 
 function solHtmlCard_(s){
   const pend = s.status === 'Pendente';
+  const atende = pend && SOL.gestor;
   const saldo = nome => { const c = SOL.catalogo.find(x => x.item === nome); return c ? c.saldo : null; };
-  const linhas = (s.itens || []).map((it, i) => {
+  const itens = (s.itens || []).map((it, i) => {
     const sd = saldo(it.item);
+    const falta = sd != null && sd < it.quantidade;
     let dir = '';
-    if(pend && SOL.gestor){
-      dir = `<input type="number" min="0" step="1" value="${Math.min(it.quantidade, sd != null && sd > 0 ? sd : it.quantidade)}" data-sol="${s.id}" data-idx="${i}" class="sol-ent" style="width:70px;padding:5px;border:1px solid var(--line);border-radius:6px;">` +
-        (it.novo ? ` <label style="font-size:11.5px;"><input type="checkbox" class="sol-cad" data-sol="${s.id}" data-idx="${i}"> aprovar e cadastrar no catálogo</label>` : '');
+    if(atende){
+      const sug = it.novo ? it.quantidade : Math.min(it.quantidade, sd != null && sd > 0 ? sd : 0);
+      dir = `<div class="sol-ent-box"><label>Entregar</label><input type="number" min="0" step="1" value="${sug}" data-sol="${s.id}" data-idx="${i}" class="sol-ent"></div>` +
+        (it.novo ? `<label class="sol-cad-lbl"><input type="checkbox" class="sol-cad" data-sol="${s.id}" data-idx="${i}"> Aprovar e cadastrar no catálogo</label>` : '');
     }else if(it.entregue !== undefined){
-      dir = '<b>' + it.entregue + '</b> entregue(s)' + (it.cadastrado ? ' · cadastrado no catálogo' : '') + (it.recusado ? ' · item novo não aprovado' : '');
+      const pct = it.quantidade ? Math.round(100 * it.entregue / it.quantidade) : 0;
+      dir = `<div class="sol-barra" title="${it.entregue} de ${it.quantidade}"><i style="width:${Math.min(100,pct)}%"></i></div><small>${it.entregue} de ${it.quantidade} entregue(s)${it.cadastrado ? ' · cadastrado' : ''}${it.recusado ? ' · não aprovado' : ''}</small>`;
     }
-    return `<tr><td>${escapeHtml(it.item)}${it.novo ? ' <span class="sst-tag rv">item novo</span>' : ''}</td>
-      <td>${it.quantidade}${it.unidade ? ' ' + escapeHtml(it.unidade) : ''}</td>
-      <td>${sd == null ? '—' : sd}</td><td>${dir}</td></tr>`;
+    return `<div class="sol-it${it.novo ? ' novo' : ''}">
+      <div class="sol-it-nome"><b>${escapeHtml(it.item)}</b>${it.novo ? ' <span class="sol-chip novo">★ Item novo</span>' : ''}</div>
+      <div class="sol-it-num"><span class="sol-qtd-big">${it.quantidade}</span><small>${escapeHtml(it.unidade || 'un.')}</small></div>
+      <div class="sol-it-saldo">${sd == null ? '<small>fora do catálogo</small>' : '<span class="sol-chip ' + (falta ? 'alerta' : 'ok') + '">Estoque: ' + sd + '</span>'}</div>
+      <div class="sol-it-dir">${dir}</div>
+    </div>`;
   }).join('');
-  const prio = s.prioridade === 'Urgente' || s.prioridade === 'Alta' ? `<span class="sst-tag na">${escapeHtml(s.prioridade)}</span>` : `<span class="sst-tag">${escapeHtml(s.prioridade||'Normal')}</span>`;
-  const acoes = pend ? (SOL.gestor
-      ? `<div class="sst-aval"><input id="sol-resp-${s.id}" placeholder="Resposta / motivo (obrigatório para recusar)">
-          <button class="btn" style="background:var(--sage,#3a7d44);color:#fff;" onclick="solAtender_('${s.id}')">Atender e lançar saída</button>
-          <button class="btn" style="background:var(--red);color:#fff;" onclick="solRecusar_('${s.id}')">Recusar</button></div>`
-      : '') + ((!SOL.gestor || (SESSION && String(s.criado_por_email).toLowerCase() === String(SESSION.email).toLowerCase())) ? `<button class="btn" style="margin-top:8px;" onclick="solCancelar_('${s.id}')">Cancelar solicitação</button>` : '')
-    : '';
-  return `<div class="sst-card" style="border-left-color:${pend ? 'var(--amber)' : 'var(--line)'}">
-    <div class="sst-top"><span class="sst-tit">#${escapeHtml(s.id)} · ${escapeHtml(s.solicitante)}</span>
-      <span><span class="sst-tag ${SOL_COR[s.status]||''}">${escapeHtml(s.status)}</span> ${prio}</span></div>
-    <div class="sst-meta">Criada em ${solDataBr_(s.criado_em)}${s.empreendimento ? ' · Destino: ' + escapeHtml(s.empreendimento) : ''}${s.data_necessaria ? ' · Precisa até ' + solDataBr_(s.data_necessaria) : ''}</div>
-    <table class="logtable" style="margin-top:8px;"><thead><tr><th>Item</th><th>Pedido</th><th>Saldo</th><th>${pend && SOL.gestor ? 'Entregar' : 'Atendimento'}</th></tr></thead><tbody>${linhas}</tbody></table>
-    ${s.observacao ? '<div class="sst-obs">' + escapeHtml(s.observacao) + '</div>' : ''}
-    ${!pend && (s.atendido_por || s.resposta) ? '<div class="sst-meta">' + escapeHtml(s.status) + ' por ' + escapeHtml(s.atendido_por) + ' em ' + solDataBr_(s.atendido_em) + (s.resposta ? ' — ' + escapeHtml(s.resposta) : '') + '</div>' : ''}
+  const prioCls = s.prioridade === 'Urgente' ? 'rec' : s.prioridade === 'Alta' ? 'alerta' : s.prioridade === 'Baixa' ? 'neutro' : 'info';
+  const meu = SESSION && String(s.criado_por_email).toLowerCase() === String(SESSION.email).toLowerCase();
+  const acoes = pend ? `<div class="sol-card-acoes">
+      ${atende ? `<input id="sol-resp-${s.id}" placeholder="Resposta ao solicitante (obrigatória para recusar)">
+        <button class="sol-btn sucesso" onclick="solAtender_('${s.id}')">✓ Atender e lançar saída</button>
+        <button class="sol-btn perigo" onclick="solRecusar_('${s.id}')">Recusar</button>` : ''}
+      ${(!SOL.gestor || meu) ? `<button class="sol-btn" onclick="solCancelar_('${s.id}')">Cancelar</button>` : ''}
+    </div>` : '';
+  return `<div class="sol-card st-${SOL_COR[s.status]||''}">
+    <div class="sol-card-top">
+      <div class="sol-av">${escapeHtml(String(s.solicitante||'?').trim().charAt(0).toUpperCase())}</div>
+      <div class="sol-card-tit"><b>${escapeHtml(s.solicitante)}</b>
+        <small>#${escapeHtml(s.id)} · ${solDataBr_(s.criado_em)}</small></div>
+      <div class="sol-card-chips"><span class="sol-chip ${SOL_COR[s.status]||''}">${SOL_ICO[s.status]||''} ${escapeHtml(s.status)}</span>
+        <span class="sol-chip ${prioCls}">${escapeHtml(s.prioridade||'Normal')}</span>${solPrazo_(s)}</div>
+    </div>
+    <div class="sol-card-meta">${s.empreendimento ? '<span>📍 ' + escapeHtml(s.empreendimento) + '</span>' : ''}${s.data_necessaria ? '<span>📅 Precisa até ' + solDataBr_(s.data_necessaria) + '</span>' : ''}<span>📦 ${(s.itens||[]).length} item(ns)</span></div>
+    <div class="sol-its">${itens}</div>
+    ${s.observacao ? '<div class="sol-obs">💬 ' + escapeHtml(s.observacao) + '</div>' : ''}
+    ${!pend && (s.atendido_por || s.resposta) ? '<div class="sol-resp"><b>' + escapeHtml(s.status) + '</b> por ' + escapeHtml(s.atendido_por) + ' em ' + solDataBr_(s.atendido_em) + (s.resposta ? '<br>' + escapeHtml(s.resposta) : '') + '</div>' : ''}
     ${acoes}</div>`;
 }
 
