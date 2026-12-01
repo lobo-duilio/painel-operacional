@@ -8434,6 +8434,35 @@ function solMarcarNovo_(inp){
   }
 }
 
+async function solEnviar_(cid){
+  const p = 'sol-' + cid + '-';
+  const msg = document.getElementById(p + 'msg'), btn = document.getElementById(p + 'enviar');
+  const itens = Array.from(document.querySelectorAll('#' + p + 'itens .sol-linha')).map(l => {
+    const nome = l.querySelector('.sol-item').value.trim();
+    const c = SOL.catalogo.find(x => x.item.toLowerCase() === nome.toLowerCase());
+    return { item: c ? c.item : nome, quantidade: Number(l.querySelector('.sol-qtd').value) || 0,
+      unidade: l.querySelector('.sol-un').value.trim(), novo: !c };
+  }).filter(it => it.item);
+  if(!itens.length){ msg.textContent = 'Inclua pelo menos um item.'; return; }
+  if(itens.some(it => it.quantidade <= 0)){ msg.textContent = 'Quantidade precisa ser maior que zero.'; return; }
+  btn.disabled = true; msg.textContent = 'Enviando…';
+  try{
+    await solPost_({ action:'solCriar', solicitacao: {
+      solicitante: document.getElementById(p + 'solicitante').value,
+      empreendimento: document.getElementById(p + 'emp').value,
+      data_necessaria: document.getElementById(p + 'data').value,
+      prioridade: document.getElementById(p + 'prio').value,
+      observacao: document.getElementById(p + 'obs').value, itens: itens } });
+    msg.textContent = ''; btn.disabled = false;
+    document.getElementById(p + 'itens').innerHTML = ''; solAddLinhaItem_(cid);
+    ['emp','data','obs'].forEach(k => { document.getElementById(p + k).value = ''; });
+    document.getElementById(p + 'prio').value = 'Normal';
+    alert('Solicitação enviada. O almoxarifado foi avisado.');
+    SOL.filtro = 'Pendente';
+    await solCarregar_();
+  }catch(e){ msg.textContent = 'Erro: ' + e.message; btn.disabled = false; }
+}
+
 const SOL_COR = { 'Pendente':'pend', 'Atendida':'ok', 'Atendida parcialmente':'parc', 'Recusada':'rec', 'Cancelada':'canc' };
 const SOL_ICO = { 'Pendente':'⏳', 'Atendida':'✅', 'Atendida parcialmente':'◐', 'Recusada':'❌', 'Cancelada':'⊘' };
 function solHtmlLista_(){
