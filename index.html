@@ -865,6 +865,10 @@
     width:100%;
     max-width:360px;
   }
+  .login-logo{display:block;width:150px;max-width:60%;height:auto;margin:0 auto 14px;}
+  .topbar-brand{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+  .topbar-logo{height:64px;width:auto;background:#fff;border-radius:10px;padding:6px 10px;}
+  @media (max-width:600px){.topbar-logo{height:46px;}}
   .login-title{
     font-size:22px;
     font-weight:700;
@@ -1120,6 +1124,7 @@
 
 <div id="loginScreen" class="login-screen" style="display:none;">
   <div class="login-card">
+    <img src="logo-spz-vertical.png" alt="Spizaetus Ambiental" class="login-logo">
     <p class="eyebrow" style="color:var(--ink-soft);">Gerência Operacional</p>
     <h1 class="login-title">Dashboard Operacional</h1>
     <p class="login-sub">Entre com seu e-mail e senha para continuar.</p>
@@ -1277,11 +1282,14 @@
 <div class="wrap" id="appRoot" style="display:none;">
 
   <div class="topbar">
-    <div>
+    <div class="topbar-brand">
+      <img src="logo-spz-horizontal.png" alt="Spizaetus Ambiental" class="topbar-logo">
+      <div>
       <p class="eyebrow">Gerência Operacional</p>
       <h1>Dashboard Operacional</h1>
       <p class="meta" id="lastUpdate">Carregando dados…</p>
       <p class="meta" id="syncStatus">Verificando conexão com o Google Sheets…</p>
+      </div>
     </div>
     <div class="actions">
       <div style="position:relative;">
