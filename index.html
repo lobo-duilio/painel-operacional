@@ -1099,6 +1099,58 @@
     .sol-it-dir:empty{display:none;}
     .sol-card-acoes .sol-btn{flex:1 1 auto;}
   }
+
+  /* ===== Controle de Almoxarifado: Itens / Entrada / Saída ===== */
+  .stock-view .logtable-wrap{padding:0;border-radius:14px;box-shadow:0 1px 3px rgba(18,34,56,.06);}
+  .stock-view table.logtable{font-size:13.5px;}
+  .stock-view table.logtable thead th{background:var(--navy);color:#fff;font-size:11px;padding:12px 14px;border-bottom:0;position:sticky;top:0;z-index:3;}
+  .stock-view table.logtable thead th:first-child{border-top-left-radius:14px;}
+  .stock-view table.logtable thead th:last-child{border-top-right-radius:14px;}
+  .stock-view table.logtable td{padding:6px 10px;border-bottom:1px solid #EEECE5;}
+  .stock-view table.logtable tbody tr:not(.addrow):not(.empty-row):nth-child(even) td{background:#FAF9F5;}
+  .stock-view table.logtable tbody tr:not(.addrow):not(.empty-row):hover td{background:var(--steel-light);}
+  /* campos parecem texto até passar o mouse / editar */
+  .stock-view table.logtable tbody tr:not(.addrow) input,
+  .stock-view table.logtable tbody tr:not(.addrow) select,
+  .stock-view table.logtable tbody tr:not(.addrow) textarea{border-color:transparent;background:transparent;padding:7px 8px;font-size:13.5px;color:var(--ink);}
+  .stock-view table.logtable tbody tr:not(.addrow) input:hover,
+  .stock-view table.logtable tbody tr:not(.addrow) select:hover{border-color:var(--line);background:#fff;}
+  .stock-view table.logtable input:focus,.stock-view table.logtable select:focus,.stock-view table.logtable textarea:focus{border-color:var(--steel);background:#fff;outline:2px solid var(--steel-light);}
+  .stock-view table.logtable tbody tr:not(.addrow) select{appearance:none;-webkit-appearance:none;font-weight:600;}
+  .stock-view table.logtable td.c-date{width:150px;}
+  .stock-view table.logtable td.c-number{width:110px;}
+  .stock-view table.logtable td.c-number input{text-align:right;font-weight:800;font-size:15px;color:var(--navy);font-variant-numeric:tabular-nums;}
+  .stock-view table.logtable td.c-acao{width:96px;text-align:right;white-space:nowrap;}
+  .stock-view [id$="-itens"] table.logtable td:first-child input{font-weight:700;}
+  /* linha de novo lançamento em destaque */
+  .stock-view table.logtable tr.addrow td{background:#EEF4FA;border-bottom:2px solid var(--steel);padding:12px 8px;}
+  .stock-view table.logtable tr.addrow td:first-child{box-shadow:inset 4px 0 0 var(--steel);}
+  .stock-view table.logtable tr.addrow input,.stock-view table.logtable tr.addrow select{border-color:#C9D9EA;padding:9px 10px;font-size:13.5px;}
+  .stock-view .rowdel{font-size:0;width:34px;height:34px;border-radius:8px;opacity:.35;transition:opacity .15s,background .15s;}
+  .stock-view .rowdel::before{content:"🗑";font-size:15px;}
+  .stock-view tr:hover .rowdel{opacity:1;}
+  .stock-view .rowdel:hover{background:var(--red-light);}
+  .stock-view .empty-row td{padding:28px;font-size:13px;}
+  .stock-view .logtable-wrap > p{padding:0 14px 12px;}
+  /* entrada x saída: cor da quantidade */
+  .stock-view [id$="-entrada"] td.c-number input{color:var(--sage);}
+  .stock-view [id$="-saida"] td.c-number input{color:var(--red);}
+  @media (max-width:720px){
+    .stock-view table.logtable thead{display:none;}
+    .stock-view table.logtable,.stock-view table.logtable tbody,.stock-view table.logtable tr,.stock-view table.logtable td{display:block;width:auto;}
+    .stock-view table.logtable tr{margin:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;}
+    .stock-view table.logtable tbody tr:not(.addrow):nth-child(even) td{background:#fff;}
+    .stock-view table.logtable td{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;border-bottom:1px solid #F0EEE7;}
+    .stock-view table.logtable td[data-label]::before{content:attr(data-label);font-size:11px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.03em;}
+    .stock-view table.logtable td.c-date,.stock-view table.logtable td.c-number,.stock-view table.logtable td.c-acao{width:auto;}
+    .stock-view table.logtable td.c-acao{display:flex;justify-content:flex-end;border-bottom:0;}
+    .stock-view table.logtable td.c-number input{text-align:left;}
+    .stock-view .rowdel{opacity:1;}
+    .stock-view table.logtable tr.addrow td:first-child{box-shadow:none;}
+    .stock-view table.logtable tr.addrow{border:2px solid var(--steel);}
+    .stock-view table.logtable tr.addrow td.c-acao .btn{width:100%;padding:10px;}
+    .stock-view table.logtable tr.empty-row td{display:block;}
+  }
 </style>
 <style>
 /* Gráficos da aba Alertas SST (03/11/2026) */
@@ -2918,7 +2970,7 @@ function mountStockTab(tabDef){
 
   const wrap = document.querySelector('.wrap');
   const view = document.createElement('div');
-  view.className = 'view';
+  view.className = 'view stock-view';
   view.id = 'view-' + tabDef.key;
   view.innerHTML =
     '<div class="module-header"><div><h2>' + tabDef.label + '</h2>' +
@@ -5970,15 +6022,15 @@ function renderLogTable(key){
           const rotulo = (o === val && foraDoCatalogo) ? o + ' (não está no catálogo)' : o;
           return `<option value="${escAttr_(o)}" ${o===val?'selected':''}>${escAttr_(rotulo)}</option>`;
         }).join('');
-        return `<td><select onchange="updateLogRow('${key}',${logIdJs_(row.id)},'${c.key}',this.value)"><option value="">Selecione…</option>${optsHtml}</select></td>`;
+        return `<td class="c-${c.type}" data-label="${escAttr_(c.label)}"><select onchange="updateLogRow('${key}',${logIdJs_(row.id)},'${c.key}',this.value)"><option value="">Selecione…</option>${optsHtml}</select></td>`;
       }
       if(c.type==='textarea'){
-        return `<td><textarea onchange="updateLogRow('${key}',${logIdJs_(row.id)},'${c.key}',this.value)">${escAttr_(val)}</textarea></td>`;
+        return `<td class="c-${c.type}" data-label="${escAttr_(c.label)}"><textarea onchange="updateLogRow('${key}',${logIdJs_(row.id)},'${c.key}',this.value)">${escAttr_(val)}</textarea></td>`;
       }
-      return `<td><input type="${c.type}" value="${escAttr_(val)}" onchange="updateLogRow('${key}',${logIdJs_(row.id)},'${c.key}',this.value)"></td>`;
+      return `<td class="c-${c.type}" data-label="${escAttr_(c.label)}"><input type="${c.type}" value="${escAttr_(val)}" onchange="updateLogRow('${key}',${logIdJs_(row.id)},'${c.key}',this.value)"></td>`;
     }).join('');
     const delCell = canDelete
-      ? `<td><button class="rowdel" onclick="deleteLogRow('${key}',${logIdJs_(row.id)})">Remover</button></td>`
+      ? `<td class="c-acao"><button class="rowdel" title="Remover" onclick="deleteLogRow('${key}',${logIdJs_(row.id)})">Remover</button></td>`
       : `<td></td>`;
     return `<tr>${tds}${delCell}</tr>`;
   }).join('') : `<tr class="empty-row"><td colspan="${cfg.cols.length+1}">Nenhum registro ainda. Adicione acima.</td></tr>`;
@@ -5987,18 +6039,18 @@ function renderLogTable(key){
     if(c.type === 'select'){
       const opcoes = getSelectOptionsForCol(c);
       const optsHtml = opcoes.map(o => `<option value="${escAttr_(o)}">${escAttr_(o)}</option>`).join('');
-      return `<td><select id="new-${key}-${c.key}"><option value="">Selecione…</option>${optsHtml}</select></td>`;
+      return `<td class="c-${c.type}" data-label="${escAttr_(c.label)}"><select id="new-${key}-${c.key}"><option value="">Selecione…</option>${optsHtml}</select></td>`;
     }
     if(c.type==='textarea'){
-      return `<td><textarea id="new-${key}-${c.key}" placeholder="${c.label}"></textarea></td>`;
+      return `<td class="c-${c.type}" data-label="${escAttr_(c.label)}"><textarea id="new-${key}-${c.key}" placeholder="${c.label}"></textarea></td>`;
     }
-    return `<td><input type="${c.type}" id="new-${key}-${c.key}" placeholder="${c.label}"></td>`;
+    return `<td class="c-${c.type}" data-label="${escAttr_(c.label)}"><input type="${c.type}" id="new-${key}-${c.key}" placeholder="${c.label}"></td>`;
   }).join('');
 
   const addRowHtml = canManage ? `
           <tr class="addrow">
             ${addCells}
-            <td><button class="btn small" style="background:var(--navy);color:#fff;border-color:var(--navy)" onclick="addLogRow('${key}')">Adicionar</button></td>
+            <td class="c-acao"><button class="btn small" style="background:var(--navy);color:#fff;border-color:var(--navy)" onclick="addLogRow('${key}')">Adicionar</button></td>
           </tr>` : '';
 
   const adminOnlyNoteHtml = (cfg.adminOnly && !canManage) ? `
