@@ -1051,6 +1051,7 @@
   .sol-btn.primario{background:var(--navy);border-color:var(--navy);color:#fff;padding:11px 22px;}
   .sol-btn.sucesso{background:var(--sage);border-color:var(--sage);color:#fff;}
   .sol-btn.perigo{background:#fff;border-color:var(--red);color:var(--red);}
+  .sol-btn.sol-excluir{margin-left:auto;}
   .sol-btn:disabled{opacity:.55;cursor:wait;}
   .sol-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;background:var(--gray-light);color:var(--ink-soft);}
   .sol-chip.ok{background:var(--sage-light);color:var(--sage);} .sol-chip.alerta,.sol-chip.parc{background:var(--amber-light);color:var(--amber);}
@@ -3023,7 +3024,7 @@ function renderStockEstoque(tabKey){
   const totalEstoque = totalEnt - totalSai;
 
   const query = (stockSearchQuery[tabKey] || '').toLowerCase();
-  let nomesFiltrados = Array.from(nomes).sort();
+  let nomesFiltrados = Array.from(nomes).sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{sensitivity:'base'}));
   if(query){
     nomesFiltrados = nomesFiltrados.filter(n => n.toLowerCase().includes(query));
   }
@@ -5907,7 +5908,7 @@ function getSelectOptionsForCol(c){
   if(c.sourceKey === 'aves-cadastro-responsaveis' && colaboradoresAtivos_().length) return colaboradoresAtivos_().sort();
   const rows = logData[c.sourceKey] || [];
   const valores = rows.map(r => r[c.sourceField]).filter(Boolean);
-  return Array.from(new Set(valores)).sort();
+  return Array.from(new Set(valores)).sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{sensitivity:'base'}));
 }
 
 /** Verdadeiro se o usuario logado pode adicionar/remover itens da lista (tabela) indicada por 'key'.
@@ -8273,7 +8274,7 @@ async function solCarregar_(silencioso){
     const j = await solPost_({ action:'solListar' });
     const antes = new Set(SOL.lista.map(s => s.id));
     const primeira = !SOL.carregado;
-    SOL.gestor = !!j.gestor; SOL.lista = j.solicitacoes || []; SOL.catalogo = j.catalogo || [];
+    SOL.gestor = !!j.gestor; SOL.lista = j.solicitacoes || []; SOL.catalogo = (j.catalogo || []).slice().sort((a,b)=>a.item.localeCompare(b.item,'pt-BR',{sensitivity:'base'}));
     SOL.empreendimentos = j.empreendimentos || []; SOL.carregado = true; SOL.erro = '';
     if(SOL.gestor && !primeira){
       const novas = SOL.lista.filter(s => s.status === 'Pendente' && !antes.has(s.id));
@@ -8491,7 +8492,7 @@ function solHtmlCard_(s){
   const pend = s.status === 'Pendente';
   const atende = pend && SOL.gestor;
   const saldo = nome => { const c = SOL.catalogo.find(x => x.item === nome); return c ? c.saldo : null; };
-  const itens = (s.itens || []).map((it, i) => {
+  const itens = (s.itens || []).map((it, i) => ({ it, i })).sort((x, y) => String(x.it.item).localeCompare(String(y.it.item), 'pt-BR', {sensitivity:'base'})).map(({ it, i }) => {
     const sd = saldo(it.item);
     const falta = sd != null && sd < it.quantidade;
     let dir = '';
@@ -8517,7 +8518,8 @@ function solHtmlCard_(s){
         <button class="sol-btn sucesso" onclick="solAtender_('${s.id}')">✓ Atender e lançar saída</button>
         <button class="sol-btn perigo" onclick="solRecusar_('${s.id}')">Recusar</button>` : ''}
       ${(!SOL.gestor || meu) ? `<button class="sol-btn" onclick="solCancelar_('${s.id}')">Cancelar</button>` : ''}
-    </div>` : '';
+      ${SOL.gestor ? `<button class="sol-btn perigo sol-excluir" onclick="solExcluir_('${s.id}')" title="Apagar esta solicitação da planilha">🗑 Excluir</button>` : ''}
+    </div>` : (SOL.gestor ? `<div class="sol-card-acoes"><button class="sol-btn perigo sol-excluir" onclick="solExcluir_('${s.id}')" title="Apagar esta solicitação da planilha">🗑 Excluir</button></div>` : '');
   return `<div class="sol-card st-${SOL_COR[s.status]||''}">
     <div class="sol-card-top">
       <div class="sol-av">${escapeHtml(String(s.solicitante||'?').trim().charAt(0).toUpperCase())}</div>
@@ -8559,6 +8561,13 @@ async function solRecusar_(id){
   if(!motivo){ alert('Escreva o motivo da recusa no campo de resposta.'); return; }
   if(!confirm('Recusar a solicitação #' + id + '?')) return;
   try{ await solPost_({ action:'solRecusar', id: id, resposta: motivo }); await solCarregar_(); }catch(e){ alert('Erro: ' + e.message); }
+}
+async function solExcluir_(id){
+  const s = SOL.lista.find(x => x.id === id); if(!s) return;
+  const lancou = /^Atendida/.test(s.status);
+  if(!confirm('EXCLUIR definitivamente a solicitação #' + id + ' (' + s.solicitante + ', ' + s.status + ')?\n\nEla será apagada da planilha e não poderá ser recuperada.' +
+    (lancou ? '\n\nAtenção: as SAÍDAS já lançadas no estoque por este atendimento NÃO serão desfeitas. Se precisar, ajuste na aba Saída.' : ''))) return;
+  try{ await solPost_({ action:'solExcluir', id: id }); await solCarregar_(); }catch(e){ alert('Erro: ' + e.message); }
 }
 async function solCancelar_(id){
   if(!confirm('Cancelar a solicitação #' + id + '?')) return;
