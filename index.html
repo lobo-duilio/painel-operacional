@@ -1391,6 +1391,7 @@
     <button id="opsub-dimensionamento" onclick="showView('dimensionamento')">Dimensionamento de Equipe</button>
     <button id="opsub-alertassst" onclick="showView('alertassst')">🛡️ Alertas SST</button>
     <button id="opsub-solicitacoes" onclick="showView('solicitacoes')">📦 Solicitação de Materiais</button>
+    <button id="opsub-indicadores" onclick="showView('indicadores')" style="display:none">📈 Indicadores da Gerência</button>
   </div>
 
   <!-- VIEW: PAINEL GERAL (Atividades) -->
@@ -1630,6 +1631,51 @@
     <div class="logtable-wrap tabela-rolavel" style="margin-top:20px;">
       <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Controles ativos e frequência mensal</div>
       <div id="sub-custom-dimensionamento-controles"></div>
+    </div>
+  </div>
+
+  <!-- VIEW: INDICADORES DA GERÊNCIA (somente administradores) -->
+  <div class="view" id="view-indicadores">
+    <div class="module-header">
+      <div>
+        <h2>Indicadores da Gerência</h2>
+        <p>Seis indicadores mensais de entrega da Gerência Operacional. Janeiro/2027 é a linha de base (sem meta). Visível só para administradores.</p>
+      </div>
+    </div>
+    <div class="logtable-wrap" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px;">
+      <label style="font-size:12px;color:var(--ink-soft);font-weight:600;">Mês
+        <input type="month" id="indMes" onchange="indRender_()" style="display:block;margin-top:5px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;">
+      </label>
+      <button class="btn" id="indBtnAtualizar" onclick="indCarregar_(true)">🔄 Atualizar dados</button>
+      <span id="indStatus" style="font-size:12px;color:var(--ink-soft);"></span>
+    </div>
+    <div id="indResumo"></div>
+    <div id="indDetalhes"></div>
+    <h3 style="margin:28px 0 8px;">Cadastros dos indicadores</h3>
+    <div class="logtable-wrap tabela-rolavel" style="margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:700;margin-bottom:4px;">2 · Relatórios enviados ao cliente</div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Um lançamento por contrato e mês de referência. Prazo: 5º dia útil do mês seguinte.</p>
+      <div id="sub-custom-indicadores-relatorios"></div>
+    </div>
+    <div class="logtable-wrap tabela-rolavel" style="margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:700;margin-bottom:4px;">3 · Marcos das implantações</div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Cadastre os marcos de cada implantação aprovada. Uma implantação é concluída quando todos os marcos têm data de conclusão.</p>
+      <div id="sub-custom-indicadores-implantacoes"></div>
+    </div>
+    <div class="logtable-wrap tabela-rolavel" style="margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:700;margin-bottom:4px;">4 · POPs</div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Lista dos POPs (meta de referência: 26).</p>
+      <div id="sub-custom-indicadores-pops"></div>
+    </div>
+    <div class="logtable-wrap tabela-rolavel" style="margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:700;margin-bottom:4px;">4 · Treinamentos de POP</div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Um lançamento por turma treinada. POP implantado = cadastrado e com pelo menos um treinamento registrado.</p>
+      <div id="sub-custom-indicadores-treinamentos"></div>
+    </div>
+    <div class="logtable-wrap tabela-rolavel" style="margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:700;margin-bottom:4px;">6 · Não conformidades lançadas à mão</div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Alertas SST confirmados e checklists com item não conforme entram sozinhos (veja o indicador 6 acima). Aqui ficam as demais NCs (contratuais, operacionais etc.) e as datas de reporte/fechamento.</p>
+      <div id="sub-custom-indicadores-nc"></div>
     </div>
   </div>
 
@@ -2012,6 +2058,8 @@ function applyRolePermissions(){
   if(auditGerenciarBtn) auditGerenciarBtn.style.display = (!APPS_SCRIPT_URL || isAdmin) ? '' : 'none';
   const contratosAlertaCard = document.getElementById('contratosAlertaConfigCard');
   if(contratosAlertaCard) contratosAlertaCard.style.display = (!APPS_SCRIPT_URL || isAdmin) ? '' : 'none';
+  const indBtn = document.getElementById('opsub-indicadores');
+  if(indBtn) indBtn.style.display = isAdmin ? '' : 'none';
 }
 
 /**
@@ -5187,7 +5235,7 @@ function renderGeral(){
 
 /* ===================== NAV: VIEWS E SUBVIEWS ===================== */
 
-const OPERACIONAL_GROUP_IDS = ['geral','roedores','aves','armadilhas','auditoria','contratos','reconhecimento','dimensionamento','alertassst','solicitacoes'];
+const OPERACIONAL_GROUP_IDS = ['geral','roedores','aves','armadilhas','auditoria','contratos','reconhecimento','dimensionamento','alertassst','solicitacoes','indicadores'];
 
 function showView(name){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
@@ -5233,6 +5281,9 @@ function showView(name){
   }
   if(name === 'solicitacoes' && typeof solRender_ === 'function'){
     solRender_(); solCarregar_(true);
+  }
+  if(name === 'indicadores' && typeof indAbrir_ === 'function'){
+    indAbrir_();
   }
 }
 
@@ -6219,6 +6270,7 @@ function addLogRow(key){
   if(key === 'aves-treinamento') { renderAvesWeightChart(); renderAvesPesagemResumo(); }
   if(key === 'aves-feedback') { renderAvesFeedbackResumo(); }
   if(key === 'custom-dimensionamento-controles') renderDimensionamentoPainel();
+  if(key.indexOf('custom-indicadores-') === 0 && typeof indRender_ === 'function') indRender_();
   maybeRenderStockEstoque(key);
   maybeRefreshDiarioDropdowns(key);
   if(key === 'reconhecimento-colaboradores'){ renderLogTable('reconhecimento-incidentes'); renderLogTable('reconhecimento-sucessos'); }
@@ -6234,6 +6286,7 @@ function updateLogRow(key, id, field, value){
   if(key === 'aves-treinamento') { renderAvesWeightChart(); renderAvesPesagemResumo(); }
   if(key === 'aves-feedback') { renderAvesFeedbackResumo(); }
   if(key === 'custom-dimensionamento-controles') renderDimensionamentoPainel();
+  if(key.indexOf('custom-indicadores-') === 0 && typeof indRender_ === 'function') indRender_();
   maybeRenderStockEstoque(key);
   maybeRefreshDiarioDropdowns(key);
   if(key === 'reconhecimento-colaboradores'){ renderLogTable('reconhecimento-incidentes'); renderLogTable('reconhecimento-sucessos'); }
@@ -6256,6 +6309,7 @@ function deleteLogRow(key, id){
   if(key === 'aves-treinamento') { renderAvesWeightChart(); renderAvesPesagemResumo(); }
   if(key === 'aves-feedback') { renderAvesFeedbackResumo(); }
   if(key === 'custom-dimensionamento-controles') renderDimensionamentoPainel();
+  if(key.indexOf('custom-indicadores-') === 0 && typeof indRender_ === 'function') indRender_();
   maybeRenderStockEstoque(key);
   maybeRefreshDiarioDropdowns(key);
   if(key === 'reconhecimento-colaboradores'){ renderLogTable('reconhecimento-incidentes'); renderLogTable('reconhecimento-sucessos'); }
@@ -8473,6 +8527,353 @@ setTimeout(sstAbrirPeloLink_, 1500);
 setTimeout(sstAbrirPeloLink_, 5000);
 </script>
 <script>
+/* ===================== INDICADORES DA GERÊNCIA (13/12/2026) =====================
+ * Seis indicadores mensais de entrega da Gerência Operacional. Somente
+ * administradores veem a tela. Janeiro/2027 = linha de base, sem meta.
+ * Fontes já existentes (somente leitura aqui):
+ *  1. Visitas: registros do Relatório de Controle de Fauna x frequência mensal
+ *     da aba Custom_dimensionamento-controles (1 visita = local + data).
+ *  5. Pedidos: Solicitacoes_Materiais (via solListar) e saldo do catálogo.
+ *  6. NCs automáticas: alertas SST com avaliação "Confirmado" e respostas do
+ *     checklist veicular com item não conforme/problema relatado.
+ * Cadastros novos (abas Custom_indicadores-*, mesmo mecanismo genérico das
+ * demais listas custom-*): relatórios enviados, marcos de implantação, POPs,
+ * treinamentos de POP e NCs (manuais + datas de reporte/fechamento). */
+const IND_KEYS = ['custom-indicadores-relatorios','custom-indicadores-implantacoes','custom-indicadores-pops','custom-indicadores-treinamentos','custom-indicadores-nc'];
+const IND_IMPLANTACOES = ['Frota Enxuta 2.0','Rotas consolidadas','Centro de custo por contrato'];
+const IND_NC_ORIGENS = ['Segurança (SST)','Checklist veicular','Contratual','Operacional','Compliance','Outra'];
+const IND_META_POPS = 26;
+const IND_LINHA_BASE = '2027-01';
+let IND = { carregado:false, carregando:false, erro:'', sst:[], sstOk:false, solOk:false };
+
+function indEsc_(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function indIsoLocal_(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+/** Normaliza qualquer data vinda da planilha para AAAA-MM-DD em horário local. */
+function indData_(v){
+  if(v === null || v === undefined || v === '') return '';
+  const t = String(v).trim();
+  let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m) return m[3] + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0');
+  if(/^\d{4}-\d{2}-\d{2}T/.test(t)){ const d = new Date(t); if(!isNaN(d)) return indIsoLocal_(d); }
+  m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[1] + '-' + m[2] + '-' + m[3] : '';
+}
+function indMesAnterior_(mes){ const [a,m] = mes.split('-').map(Number); const d = new Date(a, m-2, 1); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+function indMesBr_(mes){ const n = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez']; const [a,m] = String(mes).split('-'); return (n[Number(m)-1] || '?') + '/' + a; }
+function indDataBr_(iso){ const m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : '—'; }
+function indPct_(a, b){ return b > 0 ? Math.round(100 * a / b) + '%' : '—'; }
+function indTokens_(s){
+  const stop = ['da','de','do','das','dos','e'];
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()
+    .replace(/[^a-z0-9]+/g,' ').split(' ').filter(t => t.length > 1 && !/^\d+$/.test(t) && stop.indexOf(t) === -1);
+}
+
+/** Feriados nacionais (fixos + Sexta-feira Santa) e 2 de Julho (BA). */
+function indFeriados_(ano){
+  const f = ['01-01','04-21','05-01','07-02','09-07','10-12','11-02','11-15','11-20','12-25'].map(x => ano + '-' + x);
+  const a = ano % 19, b = Math.floor(ano/100), c = ano % 100, d = Math.floor(b/4), e = b % 4, g = Math.floor((8*b+13)/25);
+  const h = (19*a + b - d - g + 15) % 30, i = Math.floor(c/4), k = c % 4, l = (32 + 2*e + 2*i - h - k) % 7, m = Math.floor((a + 11*h + 19*l)/433);
+  const mes = Math.floor((h + l - 7*m + 90)/25), dia = (h + l - 7*m + 33*mes + 19) % 32;
+  const pascoa = new Date(ano, mes-1, dia); pascoa.setDate(pascoa.getDate() - 2);
+  f.push(indIsoLocal_(pascoa));
+  return f;
+}
+/** 5º dia útil do mês informado (AAAA-MM). */
+function indQuintoDiaUtil_(mes){
+  const [a,m] = mes.split('-').map(Number);
+  const fer = indFeriados_(a);
+  const d = new Date(a, m-1, 1);
+  let n = 0;
+  while(true){
+    const dow = d.getDay();
+    if(dow !== 0 && dow !== 6 && fer.indexOf(indIsoLocal_(d)) === -1){ n++; if(n === 5) return indIsoLocal_(d); }
+    d.setDate(d.getDate() + 1);
+  }
+}
+
+function indControles_(){
+  return (logData['custom-dimensionamento-controles'] || []).filter(c => c && String(c.Controle||'').trim())
+    .map(c => ({ nome: String(c.Controle).trim(), freq: parseFloat(c.Frequencia_Mensal) || 0,
+      partes: String(c.Controle).split(/\s+E\s+/i).map(indTokens_).filter(p => p.length) }))
+    .sort((a,b) => a.nome.localeCompare(b.nome,'pt-BR'));
+}
+/** Casa um local dos registros de fauna com um controle: todos os termos de
+ * uma parte do controle estão no local, ou todos os termos do local estão
+ * na parte (ex.: "Penha" x "PENHA PAPÉIS"; "Heineken CDA" x "CDA HEINEKEN").
+ * "J.MACEDO E CODEBA" vira duas partes. */
+function indControleDoLocal_(local, controles){
+  const lt = indTokens_(local);
+  if(!lt.length) return null;
+  const achados = controles.filter(c => c.partes.some(p => p.every(t => lt.indexOf(t) !== -1) || lt.every(t => p.indexOf(t) !== -1)));
+  return achados.length === 1 ? achados[0] : (achados.length > 1 ? 'ambiguo' : null);
+}
+
+function indConfigurarTabelas_(){
+  const contratos = indControles_().map(c => c.nome);
+  const pops = (logData['custom-indicadores-pops'] || []).map(p => String(p.codigo || '').trim()).filter(Boolean)
+    .sort((a,b) => a.localeCompare(b,'pt-BR',{numeric:true}));
+  LOG_CONFIGS['custom-indicadores-relatorios'] = { container:'sub-custom-indicadores-relatorios', adminOnly:true, cols:[
+    {key:'contrato', label:'Contrato', type:'select', options: contratos},
+    {key:'competencia', label:'Mês de referência', type:'month'},
+    {key:'data_envio', label:'Enviado ao cliente em', type:'date'},
+    {key:'observacao', label:'Observação', type:'text'} ] };
+  LOG_CONFIGS['custom-indicadores-implantacoes'] = { container:'sub-custom-indicadores-implantacoes', adminOnly:true, sortBy:'implantacao', cols:[
+    {key:'implantacao', label:'Implantação', type:'select', options: IND_IMPLANTACOES},
+    {key:'marco', label:'Marco', type:'text'},
+    {key:'data_prevista', label:'Data prevista', type:'date'},
+    {key:'data_concluida', label:'Concluído em', type:'date'} ] };
+  LOG_CONFIGS['custom-indicadores-pops'] = { container:'sub-custom-indicadores-pops', adminOnly:true, sortBy:'codigo', cols:[
+    {key:'codigo', label:'Código', type:'text'},
+    {key:'titulo', label:'Título', type:'text'},
+    {key:'data_publicacao', label:'Publicado em', type:'date'} ] };
+  LOG_CONFIGS['custom-indicadores-treinamentos'] = { container:'sub-custom-indicadores-treinamentos', adminOnly:true, cols:[
+    {key:'pop', label:'POP (código)', type:'select', options: pops},
+    {key:'data', label:'Data', type:'date'},
+    {key:'participantes', label:'Participantes', type:'text'},
+    {key:'evidencia', label:'Evidência (link da lista de presença)', type:'text'} ] };
+  LOG_CONFIGS['custom-indicadores-nc'] = { container:'sub-custom-indicadores-nc', adminOnly:true, cols:[
+    {key:'origem', label:'Origem', type:'select', options: IND_NC_ORIGENS},
+    {key:'data_identificacao', label:'Identificada em', type:'date'},
+    {key:'descricao', label:'Descrição', type:'text'},
+    {key:'data_reporte_ceo', label:'Reportada ao CEO em', type:'date'},
+    {key:'data_fechamento', label:'Fechada em', type:'date'},
+    {key:'referencia', label:'Ref. automática', type:'text'} ] };
+}
+
+function indAbrir_(){
+  const sel = document.getElementById('indMes');
+  if(sel && !sel.value){ const h = new Date(); sel.value = h.getFullYear() + '-' + String(h.getMonth()+1).padStart(2,'0'); }
+  if(!IND.carregado && !IND.carregando) indCarregar_(false); else indRender_();
+}
+
+async function indCarregar_(forcar){
+  if(!APPS_SCRIPT_URL || !SESSION || SESSION.papel !== 'adm'){
+    document.getElementById('indResumo').innerHTML = '<p style="font-size:13px;color:var(--ink-soft);">Disponível apenas para administradores.</p>';
+    return;
+  }
+  if(IND.carregando) return;
+  IND.carregando = true;
+  const st = document.getElementById('indStatus');
+  if(st) st.textContent = 'Carregando dados…';
+  try{
+    const faunaKeys = (faunaTabBaseKeys || []).map(k => 'log-' + k + '-registros');
+    const keys = IND_KEYS.map(k => 'log-' + k).concat(faunaKeys);
+    if(forcar || !(logData['custom-dimensionamento-controles'] || []).length) keys.push('log-custom-dimensionamento-controles');
+    const batch = await storageGetBatch(keys);
+    const parse = e => (e && e.value) ? (function(){ try{ return JSON.parse(e.value); }catch(x){ return []; } })() : [];
+    IND_KEYS.forEach(k => { logData[k] = parse(batch['log-' + k]); });
+    (faunaTabBaseKeys || []).forEach(k => { logData[k + '-registros'] = parse(batch['log-' + k + '-registros']); });
+    if(batch['log-custom-dimensionamento-controles']){
+      logData['custom-dimensionamento-controles'] = parse(batch['log-custom-dimensionamento-controles']);
+      logData['custom-dimensionamento-controles'].forEach((r,i) => { if(r.id === undefined || r.id === null || r.id === '') r.id = -(i+1); });
+    }
+    try{ const j = await sstPushPost_({ action:'listarAlertasSST', incluirHistorico:true }); IND.sst = j.alertas || []; IND.sstOk = true; }
+    catch(e){ IND.sstOk = false; console.error('Indicadores/SST:', e); }
+    try{ await solCarregar_(true); IND.solOk = SOL.carregado && !SOL.erro; }catch(e){ IND.solOk = false; }
+    IND.carregado = true; IND.erro = '';
+  }catch(e){
+    IND.erro = e.message || String(e);
+  }finally{
+    IND.carregando = false;
+  }
+  if(st) st.textContent = IND.erro ? 'Erro ao carregar: ' + IND.erro : 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  indRender_();
+}
+
+/* ---------- cálculo de cada indicador para o mês (AAAA-MM) ---------- */
+function indCalcVisitas_(mes){
+  const controles = indControles_();
+  const porControle = {}; controles.forEach(c => porControle[c.nome] = new Set());
+  const semContrato = {}; const ambiguos = {};
+  (faunaTabBaseKeys || []).forEach(k => (logData[k + '-registros'] || []).forEach(r => {
+    const d = indData_(r.data);
+    if(d.slice(0,7) !== mes) return;
+    const local = String(r.local || '').trim();
+    if(!local) return;
+    const c = indControleDoLocal_(local, controles);
+    const chave = local.toLowerCase() + '|' + d;
+    if(c === 'ambiguo'){ ambiguos[local] = true; return; }
+    if(!c){ (semContrato[local] = semContrato[local] || new Set()).add(d); return; }
+    porControle[c.nome].add(chave);
+  }));
+  const linhas = controles.map(c => ({ nome:c.nome, contratadas:c.freq, realizadas:porControle[c.nome].size }));
+  const contratadas = linhas.reduce((s,l) => s + l.contratadas, 0);
+  const realizadas = linhas.reduce((s,l) => s + Math.min(l.realizadas, l.contratadas), 0);
+  return { linhas, contratadas, realizadas, cumpridos: linhas.filter(l => l.contratadas > 0 && l.realizadas >= l.contratadas).length,
+    semContrato: Object.keys(semContrato).sort().map(l => ({ local:l, visitas:semContrato[l].size })), ambiguos: Object.keys(ambiguos) };
+}
+function indCalcRelatorios_(mes){
+  const competencia = indMesAnterior_(mes);
+  const prazo = indQuintoDiaUtil_(mes);
+  const hoje = indIsoLocal_(new Date());
+  const lanc = (logData['custom-indicadores-relatorios'] || []).filter(r => String(r.competencia||'').slice(0,7) === competencia);
+  const linhas = indControles_().map(c => {
+    const envios = lanc.filter(r => r.contrato === c.nome).map(r => indData_(r.data_envio)).filter(Boolean).sort();
+    const env = envios[0] || '';
+    const sit = env ? (env <= prazo ? 'No prazo' : 'Fora do prazo') : (hoje > prazo ? 'Não enviado (vencido)' : 'Aguardando');
+    return { contrato:c.nome, envio:env, situacao:sit };
+  });
+  return { competencia, prazo, linhas, esperados: linhas.length, noPrazo: linhas.filter(l => l.situacao === 'No prazo').length,
+    foraPrazo: linhas.filter(l => l.situacao === 'Fora do prazo').length, vencidos: linhas.filter(l => l.situacao.indexOf('vencido') !== -1).length };
+}
+function indCalcImplantacoes_(mes){
+  const fimMes = mes + '-31';
+  const marcos = logData['custom-indicadores-implantacoes'] || [];
+  return IND_IMPLANTACOES.map(nome => {
+    const ms = marcos.filter(m => m.implantacao === nome && String(m.marco||'').trim());
+    const concl = ms.filter(m => { const d = indData_(m.data_concluida); return d && d <= fimMes; });
+    const noMes = ms.filter(m => indData_(m.data_concluida).slice(0,7) === mes);
+    const atras = ms.filter(m => { const p = indData_(m.data_prevista); const d = indData_(m.data_concluida); return p && p <= fimMes && (!d || d > fimMes) && p < indIsoLocal_(new Date()); });
+    return { nome, total: ms.length, concluidos: concl.length, noMes: noMes.length, atrasados: atras.length, concluida: ms.length > 0 && concl.length === ms.length };
+  });
+}
+function indCalcPops_(mes){
+  const fimMes = mes + '-31';
+  const pops = (logData['custom-indicadores-pops'] || []).filter(p => String(p.codigo||'').trim());
+  const trein = logData['custom-indicadores-treinamentos'] || [];
+  const implantados = pops.filter(p => trein.some(t => String(t.pop).trim() === String(p.codigo).trim() && indData_(t.data) && indData_(t.data) <= fimMes));
+  const noMes = trein.filter(t => indData_(t.data).slice(0,7) === mes);
+  return { cadastrados: pops.length, implantados: implantados.length, treinamentosMes: noMes.length,
+    popsTreinadosMes: new Set(noMes.map(t => String(t.pop).trim())).size };
+}
+function indCalcPedidos_(mes){
+  const lista = (SOL.lista || []).filter(s => indData_(s.criado_em).slice(0,7) === mes && s.status !== 'Cancelada');
+  const hoje = indIsoLocal_(new Date());
+  let noPrazo = 0, atrasados = 0, pendVencidos = 0, pendNoPrazo = 0, recusados = 0, semPrazo = 0;
+  const rupturas = [];
+  lista.forEach(s => {
+    const prazo = indData_(s.data_necessaria);
+    const atendido = indData_(s.atendido_em);
+    if(/^Atendida/.test(s.status)){
+      if(!prazo) semPrazo++; else if(atendido && atendido <= prazo) noPrazo++; else atrasados++;
+      (s.itens || []).forEach(it => { if(!it.novo && it.entregue !== undefined && Number(it.entregue) < Number(it.quantidade)) rupturas.push({ pedido:s.id, item:it.item, pedido_qtd:it.quantidade, entregue:it.entregue }); });
+    }else if(s.status === 'Recusada'){ recusados++; }
+    else if(s.status === 'Pendente'){ if(prazo && hoje > prazo) pendVencidos++; else pendNoPrazo++; }
+  });
+  const zerados = (SOL.catalogo || []).filter(c => Number(c.saldo) <= 0).map(c => c.item);
+  return { total: lista.length, noPrazo, atrasados, pendVencidos, pendNoPrazo, recusados, semPrazo, rupturas, zerados };
+}
+function indNcsAutomaticas_(){
+  const out = [];
+  (IND.sst || []).forEach(a => {
+    if(String(a.avaliacao || '').trim() !== 'Confirmado') return;
+    const d = indData_(a.dataAtividade) || indData_(a.registradoEm);
+    out.push({ referencia: 'SST:' + (a.assinatura || a.id || d + '|' + a.local), origem:'Segurança (SST)', data:d,
+      descricao: [a.nivel, a.local, a.observacao].filter(Boolean).join(' · ') });
+  });
+  if(Array.isArray(checklistResponses) && checklistResponses.length){
+    const headers = Object.keys(checklistResponses[0]);
+    const tsKey = headers.find(h => /carimbo/.test(normalizeHeader(h)));
+    const dKey = headers.find(h => /^data$/.test(normalizeHeader(h)));
+    const vKey = headers.find(h => /veiculo/.test(normalizeHeader(h)));
+    const resolvidos = {}; (logData['custom-checklist-resolvidos'] || []).forEach(r => resolvidos[r.id] = indData_(r.resolvidoEm));
+    checklistResponses.forEach(row => {
+      if(!rowIsAlert(row)) return;
+      const ts = tsKey ? String(row[tsKey] || '') : '';
+      const itens = Object.keys(row).filter(k => isNaoConforme(row[k]));
+      out.push({ referencia: 'CHK:' + ts, origem:'Checklist veicular', data: indData_(dKey ? row[dKey] : '') || indData_(ts),
+        descricao: [vKey ? row[vKey] : '', itens.length ? 'Não conforme: ' + itens.join(', ') : 'Problema relatado'].filter(Boolean).join(' · '),
+        fechadaAuto: resolvidos[ts] || '' });
+    });
+  }
+  return out;
+}
+function indCalcNcs_(mes){
+  const manuais = logData['custom-indicadores-nc'] || [];
+  const porRef = {}; manuais.forEach(m => { if(m.referencia) porRef[m.referencia] = m; });
+  const auto = indNcsAutomaticas_().filter(n => n.data.slice(0,7) === mes).map(n => {
+    const m = porRef[n.referencia] || {};
+    return Object.assign({}, n, { reporte: indData_(m.data_reporte_ceo), fechamento: indData_(m.data_fechamento) || n.fechadaAuto || '', manualId: m.id });
+  });
+  const soManuais = manuais.filter(m => !m.referencia && indData_(m.data_identificacao).slice(0,7) === mes).map(m => ({
+    referencia:'', origem: m.origem || 'Outra', data: indData_(m.data_identificacao), descricao: m.descricao || '',
+    reporte: indData_(m.data_reporte_ceo), fechamento: indData_(m.data_fechamento), manualId: m.id }));
+  const todas = auto.concat(soManuais).sort((a,b) => a.data.localeCompare(b.data));
+  return { todas, identificadas: todas.length, reportadas: todas.filter(n => n.reporte).length, fechadas: todas.filter(n => n.fechamento).length };
+}
+
+/** Grava data de reporte/fechamento de uma NC automática (cria a linha na 1ª vez). */
+function indDefinirDataNc_(referencia, campo, valor){
+  const key = 'custom-indicadores-nc';
+  logData[key] = logData[key] || [];
+  let row = logData[key].find(r => r.referencia === referencia);
+  if(row){
+    row[campo] = valor;
+    saveLog(key, [{ op:'update', id: row.id, campos: { [campo]: valor } }]);
+  }else{
+    const n = indNcsAutomaticas_().find(x => x.referencia === referencia);
+    if(!n) return;
+    row = { id: Date.now(), origem: n.origem, data_identificacao: n.data, descricao: n.descricao, data_reporte_ceo:'', data_fechamento:'', referencia: referencia };
+    row[campo] = valor;
+    logData[key].push(row);
+    saveLog(key, [{ op:'add', row: row }]);
+  }
+  indRender_();
+}
+
+/* ---------- renderização ---------- */
+function indCard_(titulo, valor, detalhe, cls){
+  return `<div class="stat ${cls || 'total'}"><div class="num" style="font-size:26px;">${valor}</div><div class="lbl"><b>${titulo}</b><br>${detalhe}</div></div>`;
+}
+function indTabela_(cab, linhas){
+  return `<table class="logtable"><thead><tr>${cab.map(c => '<th>' + c + '</th>').join('')}</tr></thead><tbody>` +
+    (linhas.length ? linhas.join('') : `<tr class="empty-row"><td colspan="${cab.length}">Nenhum dado neste mês.</td></tr>`) + '</tbody></table>';
+}
+function indBloco_(titulo, html){ return `<details class="logtable-wrap tabela-rolavel" style="margin-bottom:12px;"><summary style="font-size:13px;font-weight:700;cursor:pointer;">${titulo}</summary><div style="margin-top:10px;">${html}</div></details>`; }
+
+function indRender_(){
+  const res = document.getElementById('indResumo');
+  const det = document.getElementById('indDetalhes');
+  if(!res || !det) return;
+  if(!IND.carregado){ res.innerHTML = '<p style="font-size:13px;color:var(--ink-soft);">' + (IND.carregando ? 'Carregando…' : indEsc_(IND.erro || '')) + '</p>'; det.innerHTML = ''; return; }
+  // Cadastros só aparecem depois da carga: evita lançar sobre uma lista ainda vazia.
+  indConfigurarTabelas_();
+  IND_KEYS.forEach(k => { if(!logData[k]) logData[k] = []; renderLogTable(k); });
+  const mes = (document.getElementById('indMes') || {}).value;
+  if(!mes){ res.innerHTML = ''; det.innerHTML = ''; return; }
+
+  const v = indCalcVisitas_(mes), r = indCalcRelatorios_(mes), im = indCalcImplantacoes_(mes), p = indCalcPops_(mes), pe = indCalcPedidos_(mes), nc = indCalcNcs_(mes);
+  const base = mes === IND_LINHA_BASE ? '<div class="logtable-wrap" style="margin-bottom:12px;background:#EAF3EC;font-size:12.5px;"><b>Linha de base.</b> Janeiro/2027 é o mês de referência, sem meta. Os meses seguintes serão comparados a ele.</div>'
+    : (mes < IND_LINHA_BASE ? '<div class="logtable-wrap" style="margin-bottom:12px;font-size:12.5px;color:var(--ink-soft);">Mês anterior à linha de base (jan/2027): os cadastros novos (relatórios, POPs, implantações, NCs manuais) só começam a ser lançados agora, então os números deste mês ficam incompletos.</div>' : '');
+  const imConcl = im.filter(x => x.concluida).length;
+  const imMarcos = im.reduce((s,x) => s + x.total, 0), imMarcosOk = im.reduce((s,x) => s + x.concluidos, 0);
+  const pedAtendidos = pe.noPrazo + pe.atrasados;
+
+  res.innerHTML = base + `<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:16px;">
+    ${indCard_('1 · Visitas realizadas x contratadas', indPct_(v.realizadas, v.contratadas), `${v.realizadas} de ${v.contratadas} visitas · ${v.cumpridos}/${v.linhas.length} contratos completos`)}
+    ${indCard_('2 · Relatórios no prazo', indPct_(r.noPrazo, r.esperados), `${r.noPrazo} de ${r.esperados} (ref. ${indMesBr_(r.competencia)}, prazo ${indDataBr_(r.prazo)})`)}
+    ${indCard_('3 · Implantações concluídas', imConcl + '/' + IND_IMPLANTACOES.length, imMarcos ? `${imMarcosOk} de ${imMarcos} marcos concluídos` : 'Marcos ainda não cadastrados')}
+    ${indCard_('4 · POPs implantados', p.implantados + '/' + IND_META_POPS, `${p.cadastrados} cadastrados · ${p.treinamentosMes} treinamento(s) no mês`)}
+    ${indCard_('5 · Pedidos atendidos no prazo', IND.solOk ? indPct_(pe.noPrazo, pedAtendidos) : '—', IND.solOk ? `${pe.noPrazo} de ${pedAtendidos} atendidos · ${pe.rupturas.length} ruptura(s)` : 'Não foi possível ler as solicitações')}
+    ${indCard_('6 · Não conformidades', nc.identificadas, `${nc.reportadas} reportadas ao CEO · ${nc.fechadas} fechadas` + (IND.sstOk ? '' : ' · alertas SST indisponíveis'))}
+  </div>`;
+
+  const htmlV = indTabela_(['Contrato','Contratadas/mês','Realizadas','%'], v.linhas.map(l => `<tr><td>${indEsc_(l.nome)}</td><td>${l.contratadas}</td><td>${l.realizadas}</td><td>${indPct_(l.realizadas, l.contratadas)}</td></tr>`)) +
+    `<p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;">1 visita = local + data com registro no Relatório de Controle de Fauna. O total geral limita cada contrato ao número contratado (visita extra num contrato não compensa falta em outro). Frequência contratada vem da tela Dimensionamento de Equipe.</p>` +
+    (v.semContrato.length ? `<p style="font-size:12px;margin:10px 0 4px;"><b>Locais com registro e sem frequência contratada cadastrada</b> (fora do indicador):</p><p style="font-size:12px;margin:0;">${v.semContrato.map(x => indEsc_(x.local) + ' (' + x.visitas + ')').join(' · ')}</p>` : '') +
+    (v.ambiguos.length ? `<p style="font-size:12px;color:var(--red);margin:8px 0 0;">Locais que casam com mais de um contrato (fora da conta): ${v.ambiguos.map(indEsc_).join(', ')}</p>` : '');
+  const htmlR = indTabela_(['Contrato','Enviado em','Situação'], r.linhas.map(l => `<tr><td>${indEsc_(l.contrato)}</td><td>${indDataBr_(l.envio)}</td><td>${l.situacao}</td></tr>`)) +
+    `<p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;">Relatórios de ${indMesBr_(r.competencia)}, com prazo no 5º dia útil de ${indMesBr_(mes)} (${indDataBr_(r.prazo)}). Feriados considerados: nacionais, Sexta-feira Santa e 2 de Julho; feriados municipais não entram.</p>`;
+  const htmlI = indTabela_(['Implantação','Marcos','Concluídos','No mês','Atrasados','Situação'], im.map(x => `<tr><td>${x.nome}</td><td>${x.total}</td><td>${x.concluidos}</td><td>${x.noMes}</td><td>${x.atrasados}</td><td>${x.total ? (x.concluida ? 'Concluída' : 'Em implantação') : 'Sem marcos'}</td></tr>`));
+  const htmlP = `<p style="font-size:12.5px;margin:0;">${p.implantados} POP(s) implantado(s) até ${indMesBr_(mes)}, de ${IND_META_POPS} previstos. No mês: ${p.treinamentosMes} treinamento(s), cobrindo ${p.popsTreinadosMes} POP(s). Lista de POPs cadastrada: ${p.cadastrados}.</p>`;
+  const htmlPe = IND.solOk ? indTabela_(['Pedidos no mês','No prazo','Com atraso','Pendentes vencidos','Pendentes no prazo','Recusados','Sem data informada'],
+      [`<tr><td>${pe.total}</td><td>${pe.noPrazo}</td><td>${pe.atrasados}</td><td>${pe.pendVencidos}</td><td>${pe.pendNoPrazo}</td><td>${pe.recusados}</td><td>${pe.semPrazo}</td></tr>`]) +
+    `<p style="font-size:12px;margin:10px 0 4px;"><b>Rupturas no mês</b> (item do catálogo entregue a menos que o pedido):</p>` +
+    indTabela_(['Pedido','Item','Pedido (qtd)','Entregue'], pe.rupturas.map(x => `<tr><td>#${indEsc_(x.pedido)}</td><td>${indEsc_(x.item)}</td><td>${x.pedido_qtd}</td><td>${x.entregue}</td></tr>`)) +
+    `<p style="font-size:12px;margin:10px 0 0;"><b>Itens com saldo zerado agora</b> (${pe.zerados.length}): ${pe.zerados.length ? pe.zerados.map(indEsc_).join(', ') : 'nenhum'}.</p>` +
+    `<p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0;">No prazo = atendido até a data necessária informada no pedido. O saldo zerado é a situação de hoje, não do mês selecionado. Estoque mínimo não está preenchido nos itens, por isso "abaixo do mínimo" ainda não entra.</p>`
+    : '<p style="font-size:12.5px;color:var(--red);">Não foi possível carregar as solicitações de material.</p>';
+  const htmlN = indTabela_(['Data','Origem','Descrição','Reportada ao CEO','Fechada'], nc.todas.map(n => {
+    const inp = (campo, val) => n.referencia
+      ? `<input type="date" value="${val}" data-ref="${indEsc_(n.referencia)}" onchange="indDefinirDataNc_(this.dataset.ref,'${campo}',this.value)">`
+      : indDataBr_(val);
+    return `<tr><td>${indDataBr_(n.data)}</td><td>${indEsc_(n.origem)}</td><td style="max-width:420px;">${indEsc_(n.descricao)}</td><td>${inp('data_reporte_ceo', n.reporte)}</td><td>${inp('data_fechamento', n.fechamento)}</td></tr>`;
+  })) + `<p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;">Entram sozinhas: alertas SST com avaliação "Confirmado" e checklists veiculares com item não conforme ou problema relatado (checklist marcado como resolvido conta como fechado). NCs manuais têm as datas editadas na tabela de cadastro abaixo.</p>`;
+
+  det.innerHTML = indBloco_('1 · Visitas por contrato', htmlV) + indBloco_('2 · Relatórios por contrato', htmlR) + indBloco_('3 · Implantações', htmlI) +
+    indBloco_('4 · POPs', htmlP) + indBloco_('5 · Pedidos de material e rupturas', htmlPe) + indBloco_('6 · Não conformidades do mês', htmlN);
+}
+
 /* ===================== SOLICITAÇÃO DE MATERIAIS (01/12/2026) =====================
  * Aparece no grupo Operacional (view-solicitacoes) e dentro do Controle de
  * Almoxarifado (sub-<chave>-solicitacoes). Os dois lugares renderizam o mesmo
