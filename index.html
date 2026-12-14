@@ -6947,24 +6947,41 @@ function popularSelectColaboradorAuditoria(){
   mudarColaboradorAuditoria();
 }
 
-function mudarColaboradorAuditoria(){
+/** Itens críticos de SST: nota 0 em qualquer um deles reprova a auditoria,
+  * qualquer que seja o percentual. Reconhecidos pelo começo do texto do item. */
+const AUDITORIA_ELIMINATORIO_RE = /^(Uso de EPI|Incidentes e quase-acidentes|Brigadista)/i;
+function auditItemEliminatorio_(texto){ return AUDITORIA_ELIMINATORIO_RE.test(String(texto || '')); }
+
+/** Itens mostrados no formulário agora (da matriz, ou do próprio registro
+  * quando uma auditoria antiga está sendo editada). */
+let auditoriaItensEmTela = [];
+
+function auditPlanoValores_(index){
+  const v = id => { const el = document.getElementById(id + index); return el ? el.value.trim() : ''; };
+  return { acao: v('audit_acao_'), responsavel: v('audit_resp_'), prazo: v('audit_prazo_'), status: v('audit_status_') || 'Aberta' };
+}
+
+function mudarColaboradorAuditoria(itensOverride){
   const select = document.getElementById('auditColaborador');
   if(!select) return;
   const colaborador = select.value;
   const dados = AUDITORIA_MATRIZ[colaborador];
   const cargoLabel = document.getElementById('auditCargoLabel');
-  if(!dados){
+  const usarOverride = Array.isArray(itensOverride);
+  if(!dados && !usarOverride){
+    auditoriaItensEmTela = [];
     if(cargoLabel) cargoLabel.textContent = '—';
     const containerVazio = document.getElementById('auditChecklistContainer');
     if(containerVazio) containerVazio.innerHTML = '<p style="font-size:12.5px;color:var(--ink-soft);">Nenhum colaborador cadastrado na matriz ainda. Use "Gerenciar matriz" para adicionar.</p>';
     return;
   }
-  cargoLabel.textContent = dados.cargo;
+  if(cargoLabel) cargoLabel.textContent = dados ? dados.cargo : '—';
+  auditoriaItensEmTela = usarOverride ? itensOverride.slice() : dados.itens.slice();
 
   const container = document.getElementById('auditChecklistContainer');
-  container.innerHTML = dados.itens.map((item, index) => `
+  container.innerHTML = auditoriaItensEmTela.map((item, index) => `
     <div class="card" style="padding:12px 14px;margin-bottom:8px;background:#FAFCFB;">
-      <div style="font-size:13px;font-weight:600;margin-bottom:8px;">${index + 1}. ${escapeHtml(item)}</div>
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px;">${index + 1}. ${escapeHtml(item)}${auditItemEliminatorio_(item) ? ' <span style="font-size:10.5px;font-weight:700;color:#8A2E22;background:var(--red-light);padding:1px 6px;border-radius:6px;margin-left:4px;">ELIMINATÓRIO</span>' : ''}</div>
       <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px;">
         <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-soft);cursor:pointer;">
           <input type="radio" name="audit_item_${index}" value="0" onchange="atualizarDashboardAuditoria()"> 0 · Não conforme
@@ -6980,6 +6997,15 @@ function mudarColaboradorAuditoria(){
         </label>
       </div>
       <textarea id="audit_obs_${index}" placeholder="Observação / evidência (obrigatória para nota 0, 5 ou N/A)..." rows="2" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--line);font-size:12px;resize:vertical;box-sizing:border-box;font-family:inherit;"></textarea>
+      <div id="audit_plano_${index}" style="display:none;margin-top:8px;padding:8px 10px;border:1px dashed var(--amber);border-radius:8px;">
+        <div style="font-size:11.5px;font-weight:600;margin-bottom:6px;">Plano de ação (obrigatório para nota 0 ou 5)</div>
+        <input type="text" id="audit_acao_${index}" placeholder="Ação corretiva" style="width:100%;padding:6px 9px;border-radius:8px;border:1px solid var(--line);font-size:12px;box-sizing:border-box;margin-bottom:6px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="audit_resp_${index}" placeholder="Responsável" style="flex:1;min-width:140px;padding:6px 9px;border-radius:8px;border:1px solid var(--line);font-size:12px;">
+          <label style="font-size:11.5px;color:var(--ink-soft);display:flex;align-items:center;gap:4px;">Prazo <input type="date" id="audit_prazo_${index}" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);font-size:12px;"></label>
+          <select id="audit_status_${index}" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);font-size:12px;"><option>Aberta</option><option>Concluída</option></select>
+        </div>
+      </div>
     </div>
   `).join('');
 
@@ -6998,13 +7024,16 @@ function auditNotaSelecionada_(index){
 function atualizarDashboardAuditoria(){
   const select = document.getElementById('auditColaborador');
   if(!select) return;
-  const dados = AUDITORIA_MATRIZ[select.value];
   let total = 0;
   let maxTotal = 0;
   let pendentes = 0;
+  let reprovado = false;
 
-  dados.itens.forEach((_, index) => {
+  auditoriaItensEmTela.forEach((item, index) => {
     const v = auditNotaSelecionada_(index);
+    const plano = document.getElementById('audit_plano_' + index);
+    if(plano) plano.style.display = (v === 0 || v === 5) ? 'block' : 'none';
+    if(v === 0 && auditItemEliminatorio_(item)) reprovado = true;
     if(v === undefined){ pendentes++; return; }
     if(v === null) return; // N/A: fora do denominador
     total += v;
@@ -7013,10 +7042,10 @@ function atualizarDashboardAuditoria(){
 
   const percent = maxTotal > 0 ? Math.round((total / maxTotal) * 100) : 0;
   document.getElementById('auditValTotal').textContent = total + ' / ' + maxTotal + (pendentes ? ' · ' + pendentes + ' sem nota' : '');
-  document.getElementById('auditValPercent').textContent = percent + '%';
+  document.getElementById('auditValPercent').textContent = percent + '%' + (reprovado ? ' · REPROVADO (item eliminatório)' : '');
   const fill = document.getElementById('auditProgressFill');
   fill.style.width = percent + '%';
-  fill.style.background = percent >= 80 ? 'var(--sage)' : (percent >= 50 ? 'var(--amber)' : 'var(--red)');
+  fill.style.background = reprovado ? 'var(--red)' : (percent >= 80 ? 'var(--sage)' : (percent >= 50 ? 'var(--amber)' : 'var(--red)'));
 }
 
 /** null = criando uma auditoria nova (comportamento de sempre). Quando
@@ -7032,16 +7061,23 @@ async function salvarAuditoria(){
     return;
   }
   const colaborador = document.getElementById('auditColaborador').value;
-  const dados = AUDITORIA_MATRIZ[colaborador];
+  const dadosMatriz = AUDITORIA_MATRIZ[colaborador];
+  const registroEditado = auditoriaEditandoId ? auditoriaRegistros.find(r => r.id === auditoriaEditandoId) : null;
+  const dados = { cargo: (registroEditado && registroEditado.cargo) || (dadosMatriz ? dadosMatriz.cargo : '') };
   const dataAuditoria = document.getElementById('auditData').value;
   if(!dataAuditoria){
     alert('Selecione a data da auditoria.');
     return;
   }
+  if(!auditoriaItensEmTela.length){
+    alert('Nenhum item para avaliar.');
+    return;
+  }
 
   const semNota = [];
   const semObs = [];
-  const itens = dados.itens.map((item, index) => {
+  const semPlano = [];
+  const itens = auditoriaItensEmTela.map((item, index) => {
     const nota = auditNotaSelecionada_(index);
     const obsEl = document.getElementById('audit_obs_' + index);
     const observacao = obsEl ? obsEl.value.trim() : '';
@@ -7049,6 +7085,12 @@ async function salvarAuditoria(){
     else if(nota !== 10 && !observacao) semObs.push(index + 1);
     const reg = { item: item, nota: nota === undefined ? null : nota, observacao: observacao };
     if(nota === null) reg.na = true;
+    if(auditItemEliminatorio_(item)) reg.eliminatorio = true;
+    if(nota === 0 || nota === 5){
+      const plano = auditPlanoValores_(index);
+      if(!plano.acao || !plano.responsavel || !plano.prazo) semPlano.push(index + 1);
+      reg.plano = plano;
+    }
     return reg;
   });
   if(semNota.length){
@@ -7057,6 +7099,10 @@ async function salvarAuditoria(){
   }
   if(semObs.length){
     alert('Nota 0, 5 ou N/A exige observação com a evidência ou justificativa. Faltando nos itens: ' + semObs.join(', ') + '.');
+    return;
+  }
+  if(semPlano.length){
+    alert('Nota 0 ou 5 exige plano de ação (ação, responsável e prazo). Faltando nos itens: ' + semPlano.join(', ') + '.');
     return;
   }
   const avaliados = itens.filter(i => !i.na);
@@ -7151,11 +7197,19 @@ function editarAuditoria(id){
 
   document.getElementById('auditColaborador').value = registro.colaborador;
   document.getElementById('auditData').value = registro.data;
-  mudarColaboradorAuditoria();
 
   let itensArr = [];
   try{ itensArr = typeof registro.itens === 'string' ? JSON.parse(registro.itens) : (registro.itens || []); }catch(e){ itensArr = []; }
+  // Edita com os itens que foram auditados naquele dia, não com os da matriz atual.
+  mudarColaboradorAuditoria(itensArr.map(it => it.item));
+  const cargoLabel = document.getElementById('auditCargoLabel');
+  if(cargoLabel && registro.cargo) cargoLabel.textContent = registro.cargo;
   itensArr.forEach((it, index) => {
+    if(it.plano){
+      const set = (id, val) => { const el = document.getElementById(id + index); if(el && val) el.value = val; };
+      set('audit_acao_', it.plano.acao); set('audit_resp_', it.plano.responsavel);
+      set('audit_prazo_', it.plano.prazo); set('audit_status_', it.plano.status);
+    }
     const radios = document.getElementsByName('audit_item_' + index);
     const alvo = (it.na || it.nota === null) ? 'na' : String(it.nota);
     for(const r of radios){ if(r.value === alvo) r.checked = true; }
@@ -7214,10 +7268,23 @@ function renderAuditoriaHistorico(){
 
   const media = Math.round(auditoriaRegistros.reduce((s, r) => s + r.percent, 0) / auditoriaRegistros.length);
   const abaixoMeta = auditoriaRegistros.filter(r => r.percent < 70).length;
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  let acoesAbertas = 0, acoesVencidas = 0, semPlanoQtd = 0;
+  auditoriaRegistros.forEach(r => {
+    let arr = [];
+    try{ arr = typeof r.itens === 'string' ? JSON.parse(r.itens) : (r.itens || []); }catch(e){ arr = []; }
+    arr.forEach(i => {
+      if(i.nota !== 0 && i.nota !== 5) return;
+      if(!i.plano){ semPlanoQtd++; return; }
+      if(i.plano.status !== 'Concluída'){ acoesAbertas++; if(i.plano.prazo && i.plano.prazo < hojeIso) acoesVencidas++; }
+    });
+  });
   statsEl.innerHTML = `
     <div class="stat total"><div class="num">${auditoriaRegistros.length}</div><div class="lbl">Auditorias registradas</div></div>
     <div class="stat s-concl"><div class="num">${media}%</div><div class="lbl">Aderência média</div></div>
     <div class="stat s-atraso"><div class="num">${abaixoMeta}</div><div class="lbl">Abaixo de 70%</div></div>
+    <div class="stat"><div class="num">${acoesAbertas}</div><div class="lbl">Ações abertas${acoesVencidas ? ' (' + acoesVencidas + ' vencidas)' : ''}</div></div>
+    <div class="stat s-atraso"><div class="num">${semPlanoQtd}</div><div class="lbl">Notas 0/5 sem plano</div></div>
   `;
 
   const isAdmin = !!(SESSION && SESSION.papel === 'adm');
@@ -7229,10 +7296,13 @@ function renderAuditoriaHistorico(){
     const compactHtml = itensArr.map(i => {
       const na = !!(i.na || i.nota === null);
       const bad = !na && i.nota < 10;
-      const obsHtml = i.observacao ? `<div style="font-size:11px;color:var(--ink-soft);margin:2px 0 6px 2px;">📝 ${escapeHtml(i.observacao)}</div>` : '';
+      const obsHtml = (i.observacao ? `<div style="font-size:11px;color:var(--ink-soft);margin:2px 0 6px 2px;">📝 ${escapeHtml(i.observacao)}</div>` : '')
+        + (i.plano ? `<div style="font-size:11px;color:var(--ink-soft);margin:2px 0 6px 2px;">🛠 ${escapeHtml(i.plano.acao)} · Resp.: ${escapeHtml(i.plano.responsavel)} · Prazo: ${escapeHtml(i.plano.prazo)} · <strong>${escapeHtml(i.plano.status || 'Aberta')}</strong></div>` : '')
+        + ((i.nota === 0 || i.nota === 5) && !i.plano ? `<div style="font-size:11px;color:#8A2E22;margin:2px 0 6px 2px;">⚠ Sem plano de ação registrado</div>` : '');
       return `<div class="checklist-item ${bad ? 'bad' : ''}"><span>${escapeHtml(i.item)}</span><span class="checklist-item-val">${na ? 'N/A' : i.nota}</span></div>${obsHtml}`;
     }).join('');
-    const badgeStyle = r.percent >= 80 ? 'background:var(--sage-light);color:#3A6B1F;' : (r.percent >= 50 ? 'background:var(--amber-light);color:#8A5A1E;' : 'background:var(--red-light);color:#8A2E22;');
+    const reprovadoElim = itensArr.some(i => i.eliminatorio && i.nota === 0);
+    const badgeStyle = reprovadoElim ? 'background:var(--red-light);color:#8A2E22;' : r.percent >= 80 ? 'background:var(--sage-light);color:#3A6B1F;' : (r.percent >= 50 ? 'background:var(--amber-light);color:#8A5A1E;' : 'background:var(--red-light);color:#8A2E22;');
     const criadoTxt = r.criadoEm ? new Date(r.criadoEm).toLocaleString('pt-BR') : '';
     const modificadoTxt = r.modificadoEm ? new Date(r.modificadoEm).toLocaleString('pt-BR') : '';
     return `
@@ -7240,7 +7310,7 @@ function renderAuditoriaHistorico(){
         <div class="card-top">
           <div>
             <div class="card-title-row">
-              <span class="area-tag" style="${badgeStyle}">${r.percent}%</span>
+              <span class="area-tag" style="${badgeStyle}">${r.percent}%${reprovadoElim ? ' · Reprovado (eliminatório)' : ''}</span>
               <span class="card-title">${escapeHtml(r.colaborador)} · ${escapeHtml(r.cargo)}</span>
             </div>
             <div class="card-sub">${escapeHtml(r.data)} · ${r.total}/${r.maxTotal} pontos${r.avaliador ? ' · avaliado por ' + escapeHtml(r.avaliador) : ''}</div>
