@@ -2405,8 +2405,13 @@ async function storageGetBatchParalelo_(keys){
   const leves = keys.filter(k => pesadas.indexOf(k) === -1);
   const grupos = pesadas.map(k => [k]);
   for(let i = 0; i < leves.length; i += 4) grupos.push(leves.slice(i, i + 4));
-  const partes = await Promise.all(grupos.map(g => storageGetBatchComRetry_(g)));
-  return Object.assign({}, ...partes);
+  /* allSettled: um grupo que falhar fica de fora (e é marcado como carga
+     incompleta por quem chama), sem derrubar os grupos que carregaram. */
+  const partes = await Promise.allSettled(grupos.map(g => storageGetBatchComRetry_(g)));
+  if(partes.some(p => p.status === 'rejected' && String(p.reason && p.reason.message) === 'AUTH_EXPIRED')) throw new Error('AUTH_EXPIRED');
+  const ok = partes.filter(p => p.status === 'fulfilled').map(p => p.value);
+  if(!ok.length) throw partes[0].reason;
+  return Object.assign({}, ...ok);
 }
 /** Alguns pedidos ao Apps Script nunca respondem (o servidor conclui, mas a
   * resposta não chega ao navegador). Cada pedido tem prazo crescente (15/25/45 s;
@@ -2510,15 +2515,19 @@ async function loadData(){
       renderGeral();
       return;
     }
+    if(APPS_SCRIPT_URL){ data = []; marcarCargaFalhou_('painel-atividades'); renderGeral(); return; }
     data = JSON.parse(JSON.stringify(SEED));
     await save();
   }
   renderGeral();
 }
 
-async function save(){
+async function save(ops){
   try{
-    const result = await storageSet('painel-atividades', JSON.stringify(data));
+    const result = APPS_SCRIPT_URL
+      ? await gravarLista_('painel-atividades', 'painel-atividades', ops, function(){ return data; })
+      : await storageSet('painel-atividades', JSON.stringify(data));
+    if(!result) throw new Error('não gravado');
     let msg = "Atualizado em " + new Date().toLocaleString('pt-BR');
     if(result && result.calendarWarning){
       msg += " · Planilha salva, mas a Agenda não sincronizou (" + result.calendarWarning + ")";
@@ -2576,8 +2585,9 @@ async function resetData(){
 
 function updateField(id, field, value){
   const item = data.find(d=>d.id===id);
+  if(!item) return;
   item[field] = value;
-  save();
+  save([{ op: 'update', id: id, campos: { [field]: value } }]);
 }
 
 function renderStats(){
@@ -2708,12 +2718,15 @@ async function submitNewActivity(){
     item.indicador = indicador;
     item.indicadorMeta = indicadorMeta;
     item.indicadorAtual = indicadorAtual;
+    const campos = { area: area, title: title, responsavel: responsavel, next: next, prazo: prazo, emails: emails,
+      indicador: indicador, indicadorMeta: indicadorMeta, indicadorAtual: indicadorAtual };
+    const opsEd = [{ op: 'update', id: item.id, campos: campos }];
 
     if(activeActivityBoardKey === 'geral'){
-      await save();
+      await save(opsEd);
       renderGeral();
     }else{
-      await saveLog(activeActivityBoardKey);
+      await saveLog(activeActivityBoardKey, opsEd);
       renderActivityBoard(activeActivityBoardKey);
     }
 
@@ -2737,13 +2750,13 @@ async function submitNewActivity(){
 
   if(activeActivityBoardKey === 'geral'){
     data.push(newItem);
-    await save();
+    await save([{ op: 'add', row: newItem }]);
     activeFilter = 'Todas';
     renderGeral();
   }else{
     if(!logData[activeActivityBoardKey]) logData[activeActivityBoardKey] = [];
     logData[activeActivityBoardKey].push(newItem);
-    await saveLog(activeActivityBoardKey);
+    await saveLog(activeActivityBoardKey, [{ op: 'add', row: newItem }]);
     activityBoardFilters[activeActivityBoardKey] = 'Todas';
     renderActivityBoard(activeActivityBoardKey);
   }
@@ -2784,6 +2797,7 @@ async function loadTabsRegistry(){
 }
 
 async function saveTabsRegistry(){
+  if(APPS_SCRIPT_URL && CARGA_FALHOU_.has('abas-personalizadas')) throw new Error('a lista de abas não carregou por completo; recarregue a página antes de criar ou remover abas');
   await storageSet('abas-personalizadas', JSON.stringify(customTabsRegistry));
 }
 
@@ -3222,11 +3236,16 @@ async function refreshFaunaData(tabKey){
       'log-' + tabKey + '-historico-relatorios'
     ];
     const batch = await storageGetBatch(keys);
-    const parseEntry = (entry) => (entry && entry.value) ? (function(){ try{ return JSON.parse(entry.value); }catch(e){ return []; } })() : [];
-    logData[tabKey + '-registros'] = parseEntry(batch['log-' + tabKey + '-registros']);
-    logData[tabKey + '-empreendimentos'] = parseEntry(batch['log-' + tabKey + '-empreendimentos']);
-    logData[tabKey + '-especies'] = parseEntry(batch['log-' + tabKey + '-especies']);
-    logData[tabKey + '-historico-relatorios'] = parseEntry(batch['log-' + tabKey + '-historico-relatorios']);
+    const parseEntry = (entry, chave) => {
+      const k = String(chave).replace(/^log-/, '');
+      if(!entry){ marcarCargaFalhou_(k); return []; }
+      if(entry.forbidden || !entry.value){ marcarCargaOk_(k); return []; }
+      try{ const v = JSON.parse(entry.value); marcarCargaOk_(k); return v; }catch(e){ marcarCargaFalhou_(k); return []; }
+    };
+    logData[tabKey + '-registros'] = parseEntry(batch['log-' + tabKey + '-registros'], 'log-' + tabKey + '-registros');
+    logData[tabKey + '-empreendimentos'] = parseEntry(batch['log-' + tabKey + '-empreendimentos'], 'log-' + tabKey + '-empreendimentos');
+    logData[tabKey + '-especies'] = parseEntry(batch['log-' + tabKey + '-especies'], 'log-' + tabKey + '-especies');
+    logData[tabKey + '-historico-relatorios'] = parseEntry(batch['log-' + tabKey + '-historico-relatorios'], 'log-' + tabKey + '-historico-relatorios');
     renderFaunaRegistros(tabKey);
     renderLogTable(tabKey + '-empreendimentos');
     renderLogTable(tabKey + '-especies'); renderFaunaDesempenhoTecnicos(tabKey);
@@ -3356,15 +3375,15 @@ async function addFaunaRegistro(tabKey){
 
   if(!logData[tabKey + '-registros']) logData[tabKey + '-registros'] = [];
   logData[tabKey + '-registros'].push(newRow);
-  await saveLog(tabKey + '-registros');
+  await saveLog(tabKey + '-registros', [{ op: 'add', row: newRow }]);
   renderFaunaRegistros(tabKey);
 }
 
 async function deleteFaunaRegistro(tabKey, id){
   if(!canManageTab(tabKey)){ alert('Sem permissão.'); return; }
   if(!confirm('Remover este registro?')) return;
-  logData[tabKey + '-registros'] = (logData[tabKey + '-registros']||[]).filter(r=>r.id!==id);
-  await saveLog(tabKey + '-registros');
+  logData[tabKey + '-registros'] = (logData[tabKey + '-registros']||[]).filter(r=>!mesmoLogId_(r.id, id));
+  await saveLog(tabKey + '-registros', [{ op: 'delete', id: id }]);
   renderFaunaRegistros(tabKey);
 }
 
@@ -3505,8 +3524,8 @@ async function excluirRelatorioHistorico(tabKey, id){
   if(!confirm('Remover este relatório do histórico? O Google Doc em si não é apagado, só o link some daqui. Essa ação não pode ser desfeita.')) return;
 
   const key = tabKey + '-historico-relatorios';
-  logData[key] = (logData[key] || []).filter(r => r.id !== id);
-  await saveLog(key);
+  logData[key] = (logData[key] || []).filter(r => !mesmoLogId_(r.id, id));
+  await saveLog(key, [{ op: 'delete', id: id }]);
   renderFaunaHistorico(tabKey);
 }
 
@@ -4302,7 +4321,7 @@ async function addDiarioRegistro(tabKey){
 
   if(!logData[tabKey + '-registros']) logData[tabKey + '-registros'] = [];
   logData[tabKey + '-registros'].push(newRow);
-  await saveLog(tabKey + '-registros');
+  await saveLog(tabKey + '-registros', [{ op: 'add', row: newRow }]);
 
   btn.disabled = false;
   btn.textContent = textoOriginal;
@@ -4315,8 +4334,8 @@ async function deleteDiarioRegistro(tabKey, id){
     return;
   }
   if(!confirm('Remover este registro? As fotos continuam salvas no Google Drive, só o registro some do dashboard.')) return;
-  logData[tabKey + '-registros'] = (logData[tabKey + '-registros'] || []).filter(r => r.id !== id);
-  await saveLog(tabKey + '-registros');
+  logData[tabKey + '-registros'] = (logData[tabKey + '-registros'] || []).filter(r => !mesmoLogId_(r.id, id));
+  await saveLog(tabKey + '-registros', [{ op: 'delete', id: id }]);
   renderDiarioRegistros(tabKey);
 }
 
@@ -4522,7 +4541,7 @@ async function updateActivityBoardStatus(key, id, value){
   const item = (logData[key]||[]).find(d=>d.id===id);
   if(!item) return;
   item.status = value;
-  await saveLog(key);
+  await saveLog(key, [{ op: 'update', id: id, campos: { status: value } }]);
   renderActivityBoard(key);
 }
 
@@ -4530,7 +4549,7 @@ async function updateActivityBoardField(key, id, field, value){
   const item = (logData[key]||[]).find(d=>d.id===id);
   if(!item) return;
   item[field] = value;
-  await saveLog(key);
+  await saveLog(key, [{ op: 'update', id: id, campos: { [field]: value } }]);
 }
 
 async function deleteActivityBoardItem(key, id){
@@ -4538,7 +4557,7 @@ async function deleteActivityBoardItem(key, id){
   if(!item) return;
   if(!confirm('Remover a atividade "' + item.title + '"? Essa ação não pode ser desfeita.')) return;
   logData[key] = (logData[key]||[]).filter(d=>d.id!==id);
-  await saveLog(key);
+  await saveLog(key, [{ op: 'delete', id: id }]);
   renderActivityBoard(key);
 }
 
@@ -4670,7 +4689,7 @@ async function submitNewRecord(){
 
   if(!logData[activeRecordTabKey]) logData[activeRecordTabKey] = [];
   logData[activeRecordTabKey].push(newRow);
-  await saveLog(activeRecordTabKey);
+  await saveLog(activeRecordTabKey, [{ op: 'add', row: newRow }]);
   renderLogTable(activeRecordTabKey);
   closeNewRecordModal();
 }
@@ -5142,8 +5161,9 @@ function renderCards(){
 
 function updateStatus(id, value){
   const item = data.find(d=>d.id===id);
+  if(!item) return;
   item.status = value;
-  save();
+  save([{ op: 'update', id: id, campos: { status: value } }]);
   renderGeral();
 }
 
@@ -5152,7 +5172,7 @@ async function deleteActivity(id){
   if(!item) return;
   if(!confirm('Remover a atividade "' + item.title + '"? Essa ação não pode ser desfeita.')) return;
   data = data.filter(d=>d.id!==id);
-  await save();
+  await save([{ op: 'delete', id: id }]);
   renderGeral();
 }
 
@@ -5538,8 +5558,9 @@ async function marcarChecklistResolvido(idUnico){
   if(!confirm('Marcar este checklist como resolvido?')) return;
   const key = 'custom-checklist-resolvidos';
   logData[key] = logData[key] || [];
-  logData[key].push({ id: idUnico, resolvidoEm: new Date().toISOString() });
-  await saveLog(key);
+  const novo = { id: idUnico, resolvidoEm: new Date().toISOString() };
+  logData[key].push(novo);
+  await saveLog(key, [{ op: 'add', row: novo }]);
   renderChecklistResults();
 }
 
@@ -5554,11 +5575,11 @@ async function loadLogData(key){
 
 /** Com "ops", grava só as linhas alteradas (patchLog). Sem ops, ou se o
   * servidor não localizar a linha (id provisório), grava a lista inteira. */
-async function patchLog_(key, ops){
+async function patchLog_(key, ops, chaveServidor){
   const res = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: 'patchLog', key: 'log-' + key, ops: ops, token: SESSION ? SESSION.token : '' })
+    body: JSON.stringify({ action: 'patchLog', key: chaveServidor || ('log-' + key), ops: ops, token: SESSION ? SESSION.token : '' })
   });
   if(!res.ok) throw new Error('servidor respondeu status ' + res.status);
   const json = await res.json();
@@ -5566,38 +5587,101 @@ async function patchLog_(key, ops){
   return json;
 }
 
-async function saveLog(key, ops){
-  try{
-    let completo = !ops || !APPS_SCRIPT_URL;
-    if(!completo){
-      const r = await patchLog_(key, ops);
-      if(r.error === 'NAO_ENCONTRADO') completo = true;
-      else if(r.error) throw new Error(r.error);
-    }
-    if(completo) await storageSet('log-'+key, JSON.stringify(logData[key]));
-  }catch(e){
-    console.error('Erro ao salvar', key, e);
-    if(String(e && e.message) !== 'AUTH_EXPIRED') avisoFalhaSalvar_(key, ops);
-    return;
+/* ---- Carga incompleta (16/12/2026) ----
+   Lista que não carregou (rede, resposta perdida, JSON inválido) NUNCA pode
+   ser regravada inteira a partir do navegador: a cópia local está vazia ou
+   incompleta e apagaria a planilha. Gravações por linha (patchLog) continuam
+   permitidas, porque o servidor só acrescenta/altera/remove a linha do id. */
+const CARGA_FALHOU_ = new Set();
+function marcarCargaFalhou_(key){ CARGA_FALHOU_.add(key); mostrarAvisoCarga_(); }
+function marcarCargaOk_(key){ CARGA_FALHOU_.delete(key); mostrarAvisoCarga_(); }
+function mostrarAvisoCarga_(){
+  let av = document.getElementById('aviso-carga-incompleta');
+  if(!CARGA_FALHOU_.size){ if(av) av.remove(); return; }
+  if(!av){
+    av = document.createElement('div');
+    av.id = 'aviso-carga-incompleta';
+    av.setAttribute('role', 'alert');
+    av.style.cssText = 'position:fixed;left:16px;right:16px;top:12px;z-index:99998;background:#8a5a00;color:#fff;padding:10px 14px;border-radius:8px;font-size:13.5px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+    const txt = document.createElement('span'); txt.className = 'aviso-carga-txt';
+    const btn = document.createElement('button');
+    btn.textContent = 'Recarregar';
+    btn.style.cssText = 'background:#fff;color:#8a5a00;border:0;border-radius:6px;padding:7px 12px;font-weight:600;cursor:pointer';
+    btn.addEventListener('click', function(){ location.reload(); });
+    av.appendChild(txt); av.appendChild(btn);
+    (document.body || document.documentElement).appendChild(av);
   }
-  const av = document.getElementById('aviso-falha-salvar-' + key);
+  av.querySelector('.aviso-carga-txt').textContent = 'Parte dos dados não carregou (' + CARGA_FALHOU_.size + ' lista(s)). O que aparece pode estar incompleto. Recarregue antes de editar.';
+}
+
+/** Recuo quando o servidor não acha a linha (id provisório ou criado fora do
+  * painel): só regrava a lista inteira se a planilha tiver exatamente as
+  * linhas que este navegador conhece; senão recusa, para não apagar o que
+  * entrou depois da carga (ex.: respostas do formulário). */
+async function gravarCompletoConferido_(clienteKey, servidorKey, ops, lista){
+  if(CARGA_FALHOU_.has(clienteKey)) throw new Error('CARGA_INCOMPLETA');
+  let doServidor;
+  try{ doServidor = JSON.parse((await storageGet(servidorKey)).value) || []; }
+  catch(e){ if(String(e && e.message) === 'NOT_FOUND') doServidor = []; else throw e; }
+  const adds = (ops || []).filter(o => o.op === 'add').length;
+  const dels = (ops || []).filter(o => o.op === 'delete').length;
+  if(doServidor.length !== lista.length - adds + dels) throw new Error('LISTA_MUDOU');
+  /* Todo id real que está na planilha precisa ser conhecido aqui (ou ser o
+     que acabou de ser removido); senão há linha nova que esta cópia não tem. */
+  const conhecidos = new Set(lista.map(r => String(r.id)));
+  (ops || []).forEach(o => { if(o.op === 'delete') conhecidos.add(String(o.id)); });
+  if(doServidor.some(r => r && r.id !== undefined && r.id !== null && r.id !== '' && !conhecidos.has(String(r.id)))) throw new Error('LISTA_MUDOU');
+  return await storageSet(servidorKey, JSON.stringify(lista));
+}
+
+const MSG_FALHA_GRAVACAO_ = {
+  CARGA_INCOMPLETA: 'Esta lista não carregou por completo, então nada foi gravado. Recarregue a página e refaça a alteração.',
+  LISTA_MUDOU: 'A lista mudou na planilha desde que você abriu o painel, então nada foi gravado. Recarregue a página e refaça a alteração.'
+};
+
+async function gravarLista_(clienteKey, servidorKey, ops, getLista){
+  let result = { calendarWarning: null };
+  try{
+    if(APPS_SCRIPT_URL && ops){
+      const r = await patchLog_(clienteKey, ops, servidorKey);
+      if(r.error === 'NAO_ENCONTRADO') result = await gravarCompletoConferido_(clienteKey, servidorKey, ops, getLista());
+      else if(r.error) throw new Error(r.error);
+      else result = r;
+    }else{
+      if(APPS_SCRIPT_URL && CARGA_FALHOU_.has(clienteKey)) throw new Error('CARGA_INCOMPLETA');
+      result = await storageSet(servidorKey, JSON.stringify(getLista()));
+    }
+  }catch(e){
+    console.error('Erro ao salvar', clienteKey, e);
+    const cod = String(e && e.message || e);
+    if(cod !== 'AUTH_EXPIRED') avisoFalhaSalvar_(clienteKey, ops, MSG_FALHA_GRAVACAO_[cod], function(){ return gravarLista_(clienteKey, servidorKey, ops, getLista); });
+    return null;
+  }
+  const av = document.getElementById('aviso-falha-salvar-' + clienteKey);
   if(av) av.remove();
+  return result || { calendarWarning: null };
+}
+
+async function saveLog(key, ops){
+  return gravarLista_(key, 'log-' + key, ops, function(){ return logData[key] || []; });
 }
 
 /** Falha de gravação nunca pode ser silenciosa: aviso fixo com nova tentativa. */
-function avisoFalhaSalvar_(key, ops){
+function avisoFalhaSalvar_(key, ops, mensagem, tentarDeNovo){
   const id = 'aviso-falha-salvar-' + key;
-  if(document.getElementById(id)) return;
+  const antigo = document.getElementById(id);
+  if(antigo) antigo.remove();
   const av = document.createElement('div');
   av.id = id;
   av.setAttribute('role', 'alert');
   av.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;background:#b3261e;color:#fff;padding:12px 14px;border-radius:8px;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.35)';
   const txt = document.createElement('span');
-  txt.textContent = 'Não foi possível salvar. Este dado ainda NÃO está na planilha; não feche o painel.';
+  txt.textContent = mensagem || 'Não foi possível salvar. Este dado ainda NÃO está na planilha; não feche o painel.';
   const btn = document.createElement('button');
   btn.textContent = 'Tentar de novo';
   btn.style.cssText = 'background:#fff;color:#b3261e;border:0;border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer';
-  btn.addEventListener('click', function(){ av.remove(); saveLog(key, ops); });
+  btn.textContent = mensagem ? 'Recarregar' : 'Tentar de novo';
+  btn.addEventListener('click', function(){ av.remove(); if(mensagem) location.reload(); else if(tentarDeNovo) tentarDeNovo(); else saveLog(key, ops); });
   av.appendChild(txt); av.appendChild(btn);
   document.body.appendChild(av);
 }
@@ -7418,6 +7502,7 @@ async function bulkLoadInitialData(){
     document.getElementById('lastUpdate').textContent =
       "Não foi possível carregar do Google Sheets agora (" + String(e.message).replace('CONN_ERROR: ','') + ").";
     data = [];
+    firstBatchKeys.forEach(k => marcarCargaFalhou_(k.replace(/^log-/, '')));
     Object.keys(LOG_CONFIGS).forEach(k => logData[k] = []);
     customTabsRegistry = [];
     renderGeral();
@@ -7425,23 +7510,27 @@ async function bulkLoadInitialData(){
     return;
   }
 
+  firstBatchKeys.forEach(k => { if(!batch1[k]) marcarCargaFalhou_(k.replace(/^log-/, '')); });
   const atividadesEntry = batch1['painel-atividades'];
   if(atividadesEntry && atividadesEntry.forbidden){
     data = [];
   }else if(atividadesEntry && atividadesEntry.value !== null && atividadesEntry.value !== undefined){
-    try{ data = JSON.parse(atividadesEntry.value); }catch(e){ data = []; }
+    try{ data = JSON.parse(atividadesEntry.value); }catch(e){ data = []; marcarCargaFalhou_('painel-atividades'); }
   }else{
-    data = JSON.parse(JSON.stringify(SEED));
-    await save();
+    /* Nunca grava a lista-modelo (SEED) por cima da planilha: valor ausente
+       aqui é falha de leitura, não planilha vazia. */
+    data = [];
+    marcarCargaFalhou_('painel-atividades');
   }
   renderGeral();
 
   Object.keys(LOG_CONFIGS).forEach(k => {
     const entry = batch1['log-' + k];
     if(entry && entry.value){
-      try{ logData[k] = JSON.parse(entry.value); }catch(e){ logData[k] = []; }
+      try{ logData[k] = JSON.parse(entry.value); }catch(e){ logData[k] = []; marcarCargaFalhou_(k); }
     }else{
       logData[k] = [];
+      if(!entry) marcarCargaFalhou_(k); // chave nem veio na resposta
     }
   });
 
@@ -7544,11 +7633,18 @@ async function bulkLoadInitialData(){
       batch2 = {};
     }
     customTabsRegistry.forEach(tabDef => {
-      const parseEntry = (entry) => (entry && entry.value) ? (function(){ try{ return JSON.parse(entry.value); }catch(e){ return []; } })() : [];
+      /* Entrada ausente (falha de rede) ou JSON inválido marca a lista como
+         carga incompleta: ela aparece vazia, mas não pode ser regravada inteira. */
+      const parseEntry = (entry, chave) => {
+        const k = String(chave || '').replace(/^log-/, '');
+        if(!entry){ if(k) marcarCargaFalhou_(k); return []; }
+        if(entry.forbidden || !entry.value) return [];
+        try{ return JSON.parse(entry.value); }catch(e){ if(k) marcarCargaFalhou_(k); return []; }
+      };
 
       try{
       if(tabDef.type === 'activity'){
-        const rows = parseEntry(batch2['log-' + tabDef.key]);
+        const rows = parseEntry(batch2['log-' + tabDef.key], 'log-' + tabDef.key);
         mountActivityBoard(tabDef);
         logData[tabDef.key] = rows;
         activityBoardFilters[tabDef.key] = activityBoardFilters[tabDef.key] || 'Todas';
@@ -7558,9 +7654,9 @@ async function bulkLoadInitialData(){
       }else if(tabDef.type === 'stock'){
         mountStockTab(tabDef);
         stockTabBaseKeys.push(tabDef.key);
-        logData[tabDef.key + '-itens'] = parseEntry(batch2['log-' + tabDef.key + '-itens']);
-        logData[tabDef.key + '-entrada'] = parseEntry(batch2['log-' + tabDef.key + '-entrada']);
-        logData[tabDef.key + '-saida'] = parseEntry(batch2['log-' + tabDef.key + '-saida']);
+        logData[tabDef.key + '-itens'] = parseEntry(batch2['log-' + tabDef.key + '-itens'], 'log-' + tabDef.key + '-itens');
+        logData[tabDef.key + '-entrada'] = parseEntry(batch2['log-' + tabDef.key + '-entrada'], 'log-' + tabDef.key + '-entrada');
+        logData[tabDef.key + '-saida'] = parseEntry(batch2['log-' + tabDef.key + '-saida'], 'log-' + tabDef.key + '-saida');
         renderLogTable(tabDef.key + '-itens');
         renderLogTable(tabDef.key + '-entrada');
         renderLogTable(tabDef.key + '-saida');
@@ -7568,9 +7664,9 @@ async function bulkLoadInitialData(){
       }else if(tabDef.type === 'diario'){
         mountDiarioTab(tabDef);
         diarioTabBaseKeys.push(tabDef.key);
-        logData[tabDef.key + '-registros'] = parseEntry(batch2['log-' + tabDef.key + '-registros']);
-        logData[tabDef.key + '-empreendimentos'] = parseEntry(batch2['log-' + tabDef.key + '-empreendimentos']);
-        logData[tabDef.key + '-embasamentos'] = parseEntry(batch2['log-' + tabDef.key + '-embasamentos']);
+        logData[tabDef.key + '-registros'] = parseEntry(batch2['log-' + tabDef.key + '-registros'], 'log-' + tabDef.key + '-registros');
+        logData[tabDef.key + '-empreendimentos'] = parseEntry(batch2['log-' + tabDef.key + '-empreendimentos'], 'log-' + tabDef.key + '-empreendimentos');
+        logData[tabDef.key + '-embasamentos'] = parseEntry(batch2['log-' + tabDef.key + '-embasamentos'], 'log-' + tabDef.key + '-embasamentos');
         renderLogTable(tabDef.key + '-empreendimentos');
         renderLogTable(tabDef.key + '-embasamentos');
         renderDiarioRegistros(tabDef.key);
@@ -7578,17 +7674,17 @@ async function bulkLoadInitialData(){
       }else if(tabDef.type === 'fauna'){
         mountFaunaTab(tabDef);
         faunaTabBaseKeys.push(tabDef.key);
-        logData[tabDef.key + '-registros'] = parseEntry(batch2['log-' + tabDef.key + '-registros']);
-        logData[tabDef.key + '-empreendimentos'] = parseEntry(batch2['log-' + tabDef.key + '-empreendimentos']);
-        logData[tabDef.key + '-especies'] = parseEntry(batch2['log-' + tabDef.key + '-especies']);
-        logData[tabDef.key + '-historico-relatorios'] = parseEntry(batch2['log-' + tabDef.key + '-historico-relatorios']);
+        logData[tabDef.key + '-registros'] = parseEntry(batch2['log-' + tabDef.key + '-registros'], 'log-' + tabDef.key + '-registros');
+        logData[tabDef.key + '-empreendimentos'] = parseEntry(batch2['log-' + tabDef.key + '-empreendimentos'], 'log-' + tabDef.key + '-empreendimentos');
+        logData[tabDef.key + '-especies'] = parseEntry(batch2['log-' + tabDef.key + '-especies'], 'log-' + tabDef.key + '-especies');
+        logData[tabDef.key + '-historico-relatorios'] = parseEntry(batch2['log-' + tabDef.key + '-historico-relatorios'], 'log-' + tabDef.key + '-historico-relatorios');
         renderLogTable(tabDef.key + '-empreendimentos');
         renderLogTable(tabDef.key + '-especies');
         renderFaunaRegistros(tabDef.key);
         popularFaunaRelatorio(tabDef.key);
         renderFaunaHistorico(tabDef.key);
       }else{
-        const rows = parseEntry(batch2['log-' + tabDef.key]);
+        const rows = parseEntry(batch2['log-' + tabDef.key], 'log-' + tabDef.key);
         mountCustomTab(tabDef);
         logData[tabDef.key] = rows;
         renderLogTable(tabDef.key);
@@ -7600,8 +7696,9 @@ async function bulkLoadInitialData(){
   }
 
   updateNotifBadge();
-  document.getElementById('lastUpdate').textContent =
-    "Dados carregados às " + new Date().toLocaleTimeString('pt-BR');
+  document.getElementById('lastUpdate').textContent = CARGA_FALHOU_.size
+    ? "Carga incompleta às " + new Date().toLocaleTimeString('pt-BR') + " (" + CARGA_FALHOU_.size + " lista(s) não carregaram)"
+    : "Dados carregados às " + new Date().toLocaleTimeString('pt-BR');
 }
 
 async function init(skipUrlReload){
