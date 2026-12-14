@@ -3617,6 +3617,8 @@ function gerarRelatorioFauna(tabKey){
       <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(90px,1fr));margin-bottom:16px;">
         <div class="stat total"><div class="num">${registros.length}</div><div class="lbl">Visitas</div></div>
         <div class="stat s-plan"><div class="num">${totalGeral}</div><div class="lbl">Total animais</div></div>
+        <div class="stat s-concl" title="Falcoaria, armadilha, manual, retirada de ovos, eliminação direta e puçá"><div class="num">${totalGeral - (totMetodo.afugentamento||0)}</div><div class="lbl">Manejados (contagem)</div></div>
+        <div class="stat s-nao" title="Afugentamento costuma ser estimativa do bando, não contagem individual"><div class="num">${totMetodo.afugentamento||0}</div><div class="lbl">Afugentados (estimativa)</div></div>
         <div class="stat s-exec"><div class="num">${Object.keys(totEspecie).length}</div><div class="lbl">Espécies</div></div>
         <div class="stat total" style="background:var(--sage);color:#fff;"><div class="num">${Object.keys(totEmp).length}</div><div class="lbl">Empreendimentos</div></div>
       </div>
