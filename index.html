@@ -1527,6 +1527,7 @@
           </div>
         </div>
         <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:14px;">Cargo: <strong id="auditCargoLabel">—</strong></div>
+        <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#FAFCFB;"><strong>Critério da nota:</strong> 10 = cumpre o critério e há evidência · 5 = cumpre em parte ou evidência incompleta (registrar plano de ação) · 0 = não cumpre ou sem evidência · N/A = a atividade não ocorreu no período por fator externo (não entra no cálculo). Nota 0, 5 ou N/A exige observação.</div>
         <div id="auditChecklistContainer"></div>
       </div>
 
@@ -6886,14 +6887,26 @@ function mudarColaboradorAuditoria(){
           <input type="radio" name="audit_item_${index}" value="5" onchange="atualizarDashboardAuditoria()"> 5 · Parcial
         </label>
         <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-soft);cursor:pointer;">
-          <input type="radio" name="audit_item_${index}" value="10" checked onchange="atualizarDashboardAuditoria()"> 10 · Conforme
+          <input type="radio" name="audit_item_${index}" value="10" onchange="atualizarDashboardAuditoria()"> 10 · Conforme
+        </label>
+        <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-soft);cursor:pointer;">
+          <input type="radio" name="audit_item_${index}" value="na" onchange="atualizarDashboardAuditoria()"> N/A · Não se aplica
         </label>
       </div>
-      <textarea id="audit_obs_${index}" placeholder="Observações sobre este item (opcional)..." rows="2" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--line);font-size:12px;resize:vertical;box-sizing:border-box;font-family:inherit;"></textarea>
+      <textarea id="audit_obs_${index}" placeholder="Observação / evidência (obrigatória para nota 0, 5 ou N/A)..." rows="2" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--line);font-size:12px;resize:vertical;box-sizing:border-box;font-family:inherit;"></textarea>
     </div>
   `).join('');
 
   atualizarDashboardAuditoria();
+}
+
+/** Nota marcada no item: número (0/5/10), null = N/A, undefined = não avaliado. */
+function auditNotaSelecionada_(index){
+  const radios = document.getElementsByName('audit_item_' + index);
+  for(const r of radios){
+    if(r.checked) return r.value === 'na' ? null : parseInt(r.value);
+  }
+  return undefined;
 }
 
 function atualizarDashboardAuditoria(){
@@ -6901,15 +6914,19 @@ function atualizarDashboardAuditoria(){
   if(!select) return;
   const dados = AUDITORIA_MATRIZ[select.value];
   let total = 0;
-  const maxTotal = dados.itens.length * 10;
+  let maxTotal = 0;
+  let pendentes = 0;
 
   dados.itens.forEach((_, index) => {
-    const radios = document.getElementsByName('audit_item_' + index);
-    for(const r of radios){ if(r.checked) total += parseInt(r.value); }
+    const v = auditNotaSelecionada_(index);
+    if(v === undefined){ pendentes++; return; }
+    if(v === null) return; // N/A: fora do denominador
+    total += v;
+    maxTotal += 10;
   });
 
   const percent = maxTotal > 0 ? Math.round((total / maxTotal) * 100) : 0;
-  document.getElementById('auditValTotal').textContent = total + ' / ' + maxTotal;
+  document.getElementById('auditValTotal').textContent = total + ' / ' + maxTotal + (pendentes ? ' · ' + pendentes + ' sem nota' : '');
   document.getElementById('auditValPercent').textContent = percent + '%';
   const fill = document.getElementById('auditProgressFill');
   fill.style.width = percent + '%';
@@ -6936,16 +6953,33 @@ async function salvarAuditoria(){
     return;
   }
 
+  const semNota = [];
+  const semObs = [];
   const itens = dados.itens.map((item, index) => {
-    const radios = document.getElementsByName('audit_item_' + index);
-    let nota = 10;
-    for(const r of radios){ if(r.checked) nota = parseInt(r.value); }
+    const nota = auditNotaSelecionada_(index);
     const obsEl = document.getElementById('audit_obs_' + index);
     const observacao = obsEl ? obsEl.value.trim() : '';
-    return { item: item, nota: nota, observacao: observacao };
+    if(nota === undefined) semNota.push(index + 1);
+    else if(nota !== 10 && !observacao) semObs.push(index + 1);
+    const reg = { item: item, nota: nota === undefined ? null : nota, observacao: observacao };
+    if(nota === null) reg.na = true;
+    return reg;
   });
-  const total = itens.reduce((s, i) => s + i.nota, 0);
-  const maxTotal = itens.length * 10;
+  if(semNota.length){
+    alert('Marque a nota de todos os itens. Sem nota: ' + semNota.join(', ') + '.');
+    return;
+  }
+  if(semObs.length){
+    alert('Nota 0, 5 ou N/A exige observação com a evidência ou justificativa. Faltando nos itens: ' + semObs.join(', ') + '.');
+    return;
+  }
+  const avaliados = itens.filter(i => !i.na);
+  if(!avaliados.length){
+    alert('Todos os itens estão como N/A. Avalie ao menos um item.');
+    return;
+  }
+  const total = avaliados.reduce((s, i) => s + i.nota, 0);
+  const maxTotal = avaliados.length * 10;
   const percent = maxTotal > 0 ? Math.round((total / maxTotal) * 100) : 0;
 
   const btn = document.getElementById('auditSalvarBtn');
@@ -7037,7 +7071,8 @@ function editarAuditoria(id){
   try{ itensArr = typeof registro.itens === 'string' ? JSON.parse(registro.itens) : (registro.itens || []); }catch(e){ itensArr = []; }
   itensArr.forEach((it, index) => {
     const radios = document.getElementsByName('audit_item_' + index);
-    for(const r of radios){ if(parseInt(r.value) === it.nota) r.checked = true; }
+    const alvo = (it.na || it.nota === null) ? 'na' : String(it.nota);
+    for(const r of radios){ if(r.value === alvo) r.checked = true; }
     const obsEl = document.getElementById('audit_obs_' + index);
     if(obsEl && it.observacao) obsEl.value = it.observacao;
   });
@@ -7106,9 +7141,10 @@ function renderAuditoriaHistorico(){
     let itensArr = [];
     try{ itensArr = typeof r.itens === 'string' ? JSON.parse(r.itens) : (r.itens || []); }catch(e){ itensArr = []; }
     const compactHtml = itensArr.map(i => {
-      const bad = i.nota < 10;
+      const na = !!(i.na || i.nota === null);
+      const bad = !na && i.nota < 10;
       const obsHtml = i.observacao ? `<div style="font-size:11px;color:var(--ink-soft);margin:2px 0 6px 2px;">📝 ${escapeHtml(i.observacao)}</div>` : '';
-      return `<div class="checklist-item ${bad ? 'bad' : ''}"><span>${escapeHtml(i.item)}</span><span class="checklist-item-val">${i.nota}</span></div>${obsHtml}`;
+      return `<div class="checklist-item ${bad ? 'bad' : ''}"><span>${escapeHtml(i.item)}</span><span class="checklist-item-val">${na ? 'N/A' : i.nota}</span></div>${obsHtml}`;
     }).join('');
     const badgeStyle = r.percent >= 80 ? 'background:var(--sage-light);color:#3A6B1F;' : (r.percent >= 50 ? 'background:var(--amber-light);color:#8A5A1E;' : 'background:var(--red-light);color:#8A2E22;');
     const criadoTxt = r.criadoEm ? new Date(r.criadoEm).toLocaleString('pt-BR') : '';
@@ -7195,6 +7231,7 @@ function renderAuditoriaGraficos(){
       let itensArr = [];
       try{ itensArr = typeof r.itens === 'string' ? JSON.parse(r.itens) : (r.itens || []); }catch(e){ itensArr = []; }
       itensArr.forEach(it => {
+        if(it.na || typeof it.nota !== 'number') return;
         somaPorItem[it.item] = (somaPorItem[it.item] || 0) + it.nota;
         qtdPorItem[it.item] = (qtdPorItem[it.item] || 0) + 1;
       });
