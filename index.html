@@ -8601,9 +8601,16 @@ function indControles_(){
  * uma parte do controle estão no local, ou todos os termos do local estão
  * na parte (ex.: "Penha" x "PENHA PAPÉIS"; "Heineken CDA" x "CDA HEINEKEN").
  * "J.MACEDO E CODEBA" vira duas partes. */
+/* Locais cujo nome casa com mais de um contrato pela regra de termos.
+ * Chave = termos do local (indTokens_ unidos por espaço); valor = nome do
+ * controle no Dimensionamento. Ex.: "AMC-Battre ETB" casa com BATTRE - AMC
+ * e BATTRE - ETB; é a unidade ETB. */
+const IND_LOCAL_ALIAS = { 'amc battre etb': 'BATTRE - ETB' };
 function indControleDoLocal_(local, controles){
   const lt = indTokens_(local);
   if(!lt.length) return null;
+  const alias = IND_LOCAL_ALIAS[lt.join(' ')];
+  if(alias){ const c = controles.find(x => x.nome.trim().toLowerCase() === alias.toLowerCase()); if(c) return c; }
   const achados = controles.filter(c => c.partes.some(p => p.every(t => lt.indexOf(t) !== -1) || lt.every(t => p.indexOf(t) !== -1)));
   return achados.length === 1 ? achados[0] : (achados.length > 1 ? 'ambiguo' : null);
 }
@@ -8660,11 +8667,17 @@ async function indCarregar_(forcar){
     const keys = IND_KEYS.map(k => 'log-' + k).concat(faunaKeys);
     if(forcar || !(logData['custom-dimensionamento-controles'] || []).length) keys.push('log-custom-dimensionamento-controles');
     const batch = await storageGetBatch(keys);
-    const parse = e => (e && e.value) ? (function(){ try{ return JSON.parse(e.value); }catch(x){ return []; } })() : [];
-    IND_KEYS.forEach(k => { logData[k] = parse(batch['log-' + k]); });
-    (faunaTabBaseKeys || []).forEach(k => { logData[k + '-registros'] = parse(batch['log-' + k + '-registros']); });
-    if(batch['log-custom-dimensionamento-controles']){
-      logData['custom-dimensionamento-controles'] = parse(batch['log-custom-dimensionamento-controles']);
+    /* Mesma regra da carga geral (16/12): chave que não veio ou JSON inválido
+       marca carga incompleta, e a lista não pode ser regravada inteira. */
+    const parse = (e, k) => {
+      if(!e){ marcarCargaFalhou_(k); return []; }
+      if(e.forbidden || !e.value){ marcarCargaOk_(k); return []; }
+      try{ const v = JSON.parse(e.value); marcarCargaOk_(k); return v; }catch(x){ marcarCargaFalhou_(k); return []; }
+    };
+    IND_KEYS.forEach(k => { logData[k] = parse(batch['log-' + k], k); });
+    (faunaTabBaseKeys || []).forEach(k => { logData[k + '-registros'] = parse(batch['log-' + k + '-registros'], k + '-registros'); });
+    if(keys.indexOf('log-custom-dimensionamento-controles') !== -1){
+      logData['custom-dimensionamento-controles'] = parse(batch['log-custom-dimensionamento-controles'], 'custom-dimensionamento-controles');
       logData['custom-dimensionamento-controles'].forEach((r,i) => { if(r.id === undefined || r.id === null || r.id === '') r.id = -(i+1); });
     }
     try{ const j = await sstPushPost_({ action:'listarAlertasSST', incluirHistorico:true }); IND.sst = j.alertas || []; IND.sstOk = true; }
