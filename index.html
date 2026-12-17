@@ -3255,6 +3255,7 @@ function mountFaunaTab(tabDef){
       '<button onclick="showSub(\'' + tabDef.key + '\',\'empreendimentos\');refreshFaunaData(\'' + tabDef.key + '\')">Empreendimentos</button>' +
       '<button onclick="showSub(\'' + tabDef.key + '\',\'especies\');refreshFaunaData(\'' + tabDef.key + '\')">Espécies</button>' +
       '<button onclick="showSub(\'' + tabDef.key + '\',\'relatorio\');(async()=>{await refreshFaunaData(\'' + tabDef.key + '\');popularFaunaRelatorio(\'' + tabDef.key + '\');})()">Relatório</button>' + '<button onclick="showSub(\'' + tabDef.key + '\',\'desempenho-tecnicos\');refreshFaunaData(\'' + tabDef.key + '\')">Desempenho por Técnico</button>' +
+      '<button onclick="showSub(\'' + tabDef.key + '\',\'graficos\');refreshFaunaData(\'' + tabDef.key + '\')">📊 Gráficos</button>' +
       '<button onclick="showSub(\'' + tabDef.key + '\',\'historico-relatorios\');refreshFaunaData(\'' + tabDef.key + '\')">Histórico de relatórios</button>' +
     '</div>' +
     '<div class="subview active" id="sub-' + tabDef.key + '-registros"></div>' +
@@ -3264,7 +3265,7 @@ function mountFaunaTab(tabDef){
       buildFaunaRelatorioFormHtml(tabDef.key) +
       '<div id="faunaRelatorioResultado-' + tabDef.key + '"></div>' +
     '</div>' +
-    '<div class="subview" id="sub-' + tabDef.key + '-desempenho-tecnicos"></div>' + '<div class="subview" id="sub-' + tabDef.key + '-historico-relatorios"></div>';
+    '<div class="subview" id="sub-' + tabDef.key + '-desempenho-tecnicos"></div>' + '<div class="subview" id="sub-' + tabDef.key + '-graficos"></div>' + '<div class="subview" id="sub-' + tabDef.key + '-historico-relatorios"></div>';
   wrap.appendChild(view);
 }
 
@@ -3296,7 +3297,7 @@ async function refreshFaunaData(tabKey){
     logData[tabKey + '-historico-relatorios'] = parseEntry(batch['log-' + tabKey + '-historico-relatorios'], 'log-' + tabKey + '-historico-relatorios');
     renderFaunaRegistros(tabKey);
     renderLogTable(tabKey + '-empreendimentos');
-    renderLogTable(tabKey + '-especies'); renderFaunaDesempenhoTecnicos(tabKey);
+    renderLogTable(tabKey + '-especies'); renderFaunaDesempenhoTecnicos(tabKey); renderFaunaGraficos(tabKey);
     renderFaunaHistorico(tabKey);
   } catch(e) {
     alert('Não foi possível atualizar os dados: ' + (e.message || e));
@@ -4066,6 +4067,302 @@ function renderFaunaDesempenhoTecnicos(tabKey){
       ${explicacaoHtml}
       ${statsHtml}
       <div style="display:flex;flex-wrap:wrap;gap:10px;">${cardsHtml}</div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------
+   GRÁFICOS (aba de fauna) — 17/12/2026. Três gráficos pedidos pela
+   Gerência, todos calculados no navegador a partir de logData (os mesmos
+   registros da sub-aba Registros), sem mudança no Apps Script:
+   1. Rendimento de técnicos: visitas por técnico no período.
+   2. Atividades cumpridas por cliente: visitas por empreendimento.
+   3. Pombos capturados: só espécie pombo (Columba livia), somando todos os
+      métodos EXCETO afugentamento, empilhado por método e por período.
+   Definições adotadas (mesmas da tela Indicadores da Gerência e do
+   Desempenho por Técnico):
+   - 1 visita = empreendimento + data. Vários registros do mesmo local no
+     mesmo dia (ex.: uma linha por espécie) contam como 1 visita.
+   - Registro com mais de um responsável: a visita conta para cada um
+     (crédito integral, como no Desempenho por Técnico).
+   - Retirada de ovos entra no total de pombos, como em totalCapturasFauna,
+     mas aparece em cor própria no gráfico para poder ser lida à parte.
+   - Datas lidas como texto AAAA-MM-DD (sem conversão para UTC). Semana
+     começa na segunda-feira.
+   --------------------------------------------------------------------- */
+
+let faunaGraficosFiltro = {};
+
+const FAUNA_GRAF_METODO_CORES = {
+  falcoaria: '#2E6417', armadilha: '#68902B', manual: '#A9C77A',
+  retirada_ovos: '#C97A2B', eliminacao_direta: '#1677B0', puca: '#84919A'
+};
+
+function faunaEhPombo_(especie){
+  return /pombo|columba/i.test(String(especie || ''));
+}
+
+function faunaDataTexto_(r){
+  return String(r && r.data || '').split('T')[0].slice(0, 10);
+}
+
+function faunaDataParaTexto_(dt){
+  return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+}
+
+/** Chave do período de uma data AAAA-MM-DD: 'AAAA-MM' (mês) ou a data da
+  * segunda-feira daquela semana (semana). Usa Date local, nunca UTC. */
+function faunaChavePeriodo_(d, agrup){
+  if(agrup === 'mes') return d.slice(0, 7);
+  const p = d.split('-').map(Number);
+  const dt = new Date(p[0], p[1] - 1, p[2]);
+  dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+  return faunaDataParaTexto_(dt);
+}
+
+function faunaRotuloPeriodo_(chave, agrup){
+  const p = chave.split('-');
+  if(agrup === 'mes') return p[1] + '/' + p[0].slice(2);
+  return p[2] + '/' + p[1];
+}
+
+/** Lista contínua de períodos entre duas datas (inclui os períodos sem
+  * registro, para o gráfico mostrar o zero em vez de pular a coluna). */
+function faunaPeriodosEntre_(de, ate, agrup){
+  if(!de || !ate || de > ate) return [];
+  const out = [];
+  if(agrup === 'mes'){
+    let y = Number(de.slice(0, 4)), m = Number(de.slice(5, 7));
+    const yF = Number(ate.slice(0, 4)), mF = Number(ate.slice(5, 7));
+    while(y < yF || (y === yF && m <= mF)){
+      out.push(y + '-' + String(m).padStart(2, '0'));
+      m++; if(m > 12){ m = 1; y++; }
+      if(out.length > 400) break;
+    }
+    return out;
+  }
+  const p = faunaChavePeriodo_(de, 'semana').split('-').map(Number);
+  const dt = new Date(p[0], p[1] - 1, p[2]);
+  while(faunaDataParaTexto_(dt) <= ate){
+    out.push(faunaDataParaTexto_(dt));
+    dt.setDate(dt.getDate() + 7);
+    if(out.length > 600) break;
+  }
+  return out;
+}
+
+/** Agregação pura (testável fora do navegador). f = {de, ate, agrup, emp}. */
+function faunaGraficosAgregar_(registros, f){
+  const metodosPombo = FAUNA_METODOS.filter(m => m !== 'afugentamento');
+  const res = {
+    periodos: faunaPeriodosEntre_(f.de, f.ate, f.agrup),
+    visitasTec: {}, pombosTec: {}, tecPer: {},
+    visitasEmp: {}, pombosEmp: {},
+    pombosPer: {}, totalVisitas: 0, totalPombos: 0, afugentadosPombo: 0
+  };
+  const visitasVistas = new Set();
+  const tecVistos = new Set();
+  const empFiltro = String(f.emp || '').trim().toLowerCase();
+
+  (registros || []).forEach(r => {
+    const d = faunaDataTexto_(r);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    if(f.de && d < f.de) return;
+    if(f.ate && d > f.ate) return;
+    const local = String(r.local || r.empreendimento || '').trim() || '—';
+    if(empFiltro && local.toLowerCase() !== empFiltro) return;
+
+    const per = faunaChavePeriodo_(d, f.agrup);
+    const chaveVisita = d + '|' + local.toLowerCase();
+    const ehPombo = faunaEhPombo_(r.especie);
+    const pombos = ehPombo ? metodosPombo.reduce((a, m) => a + (parseFloat(r[m]) || 0), 0) : 0;
+
+    if(!visitasVistas.has(chaveVisita)){
+      visitasVistas.add(chaveVisita);
+      res.visitasEmp[local] = (res.visitasEmp[local] || 0) + 1;
+      res.totalVisitas++;
+    }
+
+    splitResponsaveisFauna(r.responsaveis).forEach(nome => {
+      const k = chaveVisita + '|' + nome;
+      if(!tecVistos.has(k)){
+        tecVistos.add(k);
+        res.visitasTec[nome] = (res.visitasTec[nome] || 0) + 1;
+        if(!res.tecPer[nome]) res.tecPer[nome] = {};
+        res.tecPer[nome][per] = (res.tecPer[nome][per] || 0) + 1;
+      }
+      if(pombos) res.pombosTec[nome] = (res.pombosTec[nome] || 0) + pombos;
+    });
+
+    if(ehPombo){
+      if(!res.pombosPer[per]) res.pombosPer[per] = {};
+      metodosPombo.forEach(m => {
+        const v = parseFloat(r[m]) || 0;
+        if(v) res.pombosPer[per][m] = (res.pombosPer[per][m] || 0) + v;
+      });
+      if(pombos) res.pombosEmp[local] = (res.pombosEmp[local] || 0) + pombos;
+      res.totalPombos += pombos;
+      res.afugentadosPombo += parseFloat(r.afugentamento) || 0;
+    }
+  });
+  return res;
+}
+
+/** Barras verticais empilhadas. colunas: [{rotulo, valores:{serie:valor}}];
+  * series: [{key, label, color}]. */
+function buildStackedBarChartSVG(colunas, series, opts){
+  opts = opts || {};
+  const width = opts.width || 1000, height = opts.height || 260;
+  const padL = 38, padR = 10, padT = 16, padB = 30;
+  if(!colunas.length) return '<p style="font-size:12.5px;color:var(--ink-soft);margin:0;">Sem dados no período.</p>';
+  const totais = colunas.map(c => series.reduce((a, s) => a + (c.valores[s.key] || 0), 0));
+  const maxY = Math.max(1, ...totais);
+  const areaW = width - padL - padR, areaH = height - padT - padB;
+  const slot = areaW / colunas.length;
+  const barW = Math.max(2, Math.min(34, slot * 0.7));
+  const y = v => padT + areaH - (v / maxY) * areaH;
+  const passoRotulo = Math.max(1, Math.ceil(colunas.length / 14));
+
+  let svg = `<svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;" role="img">`;
+  [0, 0.5, 1].forEach(fr => {
+    const v = Math.round(maxY * fr), yy = y(maxY * fr);
+    svg += `<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${width - padR}" y2="${yy.toFixed(1)}" stroke="#ECECEC" stroke-width="1"/>`;
+    svg += `<text x="${padL - 6}" y="${(yy + 3).toFixed(1)}" font-size="9.5" text-anchor="end" fill="#8A8F98">${v}</text>`;
+  });
+  colunas.forEach((c, i) => {
+    const x = padL + slot * i + (slot - barW) / 2;
+    let acum = 0;
+    series.forEach(s => {
+      const v = c.valores[s.key] || 0;
+      if(!v) return;
+      const y1 = y(acum + v), y0 = y(acum);
+      svg += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0.5, y0 - y1).toFixed(1)}" fill="${s.color}"><title>${escapeHtml(c.rotulo)} · ${escapeHtml(s.label)}: ${v}</title></rect>`;
+      acum += v;
+    });
+    if(totais[i] && slot >= 16) svg += `<text x="${(x + barW / 2).toFixed(1)}" y="${(y(totais[i]) - 3).toFixed(1)}" font-size="9" text-anchor="middle" fill="#3A3F44">${totais[i]}</text>`;
+    if(i % passoRotulo === 0) svg += `<text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" font-size="9.5" text-anchor="middle" fill="#8A8F98">${escapeHtml(c.rotulo)}</text>`;
+  });
+  svg += `</svg>`;
+  return svg;
+}
+
+function faunaGraficosFiltroPadrao_(){
+  const hoje = new Date();
+  const ini = new Date(hoje.getFullYear(), hoje.getMonth() - 11, 1);
+  return { agrup: 'mes', de: faunaDataParaTexto_(ini), ate: faunaDataParaTexto_(hoje), emp: '' };
+}
+
+function setFaunaGraficosFiltro(tabKey, campo, valor){
+  if(!faunaGraficosFiltro[tabKey]) faunaGraficosFiltro[tabKey] = faunaGraficosFiltroPadrao_();
+  if(campo === 'reset') faunaGraficosFiltro[tabKey] = faunaGraficosFiltroPadrao_();
+  else faunaGraficosFiltro[tabKey][campo] = valor;
+  renderFaunaGraficos(tabKey);
+}
+
+function renderFaunaGraficos(tabKey){
+  const container = document.getElementById('sub-' + tabKey + '-graficos');
+  if(!container) return;
+  if(!faunaGraficosFiltro[tabKey]) faunaGraficosFiltro[tabKey] = faunaGraficosFiltroPadrao_();
+  const f = faunaGraficosFiltro[tabKey];
+  const tk = escAttr_(JSON.stringify(tabKey));
+  const ag = faunaGraficosAgregar_(logData[tabKey + '-registros'] || [], f);
+  const sel = 'padding:6px 10px;border-radius:8px;border:1px solid var(--line);font-size:12.5px;';
+  const lbl = 'font-size:12px;font-weight:600;color:var(--ink-soft);';
+
+  const empreendimentos = (logData[tabKey + '-empreendimentos'] || []).map(e => e.nome).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const empOpts = '<option value="">Todos os empreendimentos</option>' +
+    empreendimentos.map(n => `<option value="${escAttr_(n)}" ${n === f.emp ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+
+  const filtrosHtml = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <label style="${lbl}">Agrupar por:</label>
+      <select style="${sel}" onchange='setFaunaGraficosFiltro(${tk},"agrup",this.value)'>
+        <option value="mes" ${f.agrup === 'mes' ? 'selected' : ''}>Mês</option>
+        <option value="semana" ${f.agrup === 'semana' ? 'selected' : ''}>Semana</option>
+      </select>
+      <label style="${lbl}">De:</label>
+      <input type="date" style="${sel}" value="${escAttr_(f.de)}" onchange='setFaunaGraficosFiltro(${tk},"de",this.value)'>
+      <label style="${lbl}">Até:</label>
+      <input type="date" style="${sel}" value="${escAttr_(f.ate)}" onchange='setFaunaGraficosFiltro(${tk},"ate",this.value)'>
+      <label style="${lbl}">Empreendimento:</label>
+      <select style="${sel}" onchange='setFaunaGraficosFiltro(${tk},"emp",this.value)'>${empOpts}</select>
+      <button class="btn small" onclick='setFaunaGraficosFiltro(${tk},"reset")'>Últimos 12 meses</button>
+      <button class="btn small" onclick="window.print()">🖨️ Imprimir / PDF</button>
+    </div>`;
+
+  if(f.de && f.ate && f.de > f.ate){
+    container.innerHTML = `<div class="logtable-wrap">${filtrosHtml}<p style="font-size:12.5px;color:var(--red);margin:0;">A data inicial é posterior à final.</p></div>`;
+    return;
+  }
+
+  const tecnicos = Object.keys(ag.visitasTec).sort((a, b) => ag.visitasTec[b] - ag.visitasTec[a] || a.localeCompare(b, 'pt-BR'));
+  const clientes = Object.keys(ag.visitasEmp).sort((a, b) => ag.visitasEmp[b] - ag.visitasEmp[a] || a.localeCompare(b, 'pt-BR'));
+  const clientesPombo = Object.keys(ag.pombosEmp).sort((a, b) => ag.pombosEmp[b] - ag.pombosEmp[a]);
+  const rotuloFiltro = `${escapeHtml(f.emp || 'Todos os empreendimentos')} · ${escapeHtml(f.de ? f.de.split('-').reverse().join('/') : '(início)')} a ${escapeHtml(f.ate ? f.ate.split('-').reverse().join('/') : '(fim)')}`;
+
+  const statsHtml = `
+    <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));margin-bottom:14px;">
+      <div class="stat total"><div class="num">${ag.totalVisitas}</div><div class="lbl">Visitas no período</div></div>
+      <div class="stat s-exec"><div class="num">${tecnicos.length}</div><div class="lbl">Técnicos com visita</div></div>
+      <div class="stat s-concl"><div class="num">${clientes.length}</div><div class="lbl">Clientes atendidos</div></div>
+      <div class="stat total" style="background:#2E6417;color:#fff;"><div class="num">${ag.totalPombos}</div><div class="lbl">Pombos capturados (sem afugentamento)</div></div>
+      <div class="stat s-nao" title="Afugentamento é estimativa do bando e não entra no total de capturas"><div class="num">${ag.afugentadosPombo}</div><div class="lbl">Pombos afugentados (fora do total)</div></div>
+    </div>`;
+
+  // 1. Rendimento de técnicos
+  const maxTec = Math.max(1, ...tecnicos.map(n => ag.visitasTec[n]));
+  const tecChart = buildBarChartSVG(tecnicos.map(n => ({
+    label: n, value: ag.visitasTec[n], max: maxTec, color: '#2E6417'
+  })), { width: 1000, labelWidth: 190, barHeight: 18, gap: 8 });
+  const perCols = ag.periodos;
+  const tecTabela = tecnicos.length ? `
+    <div style="overflow-x:auto;margin-top:12px;">
+      <table class="logtable" style="font-size:11.5px;">
+        <thead><tr><th>Técnico</th>${perCols.map(p => `<th style="text-align:center;">${faunaRotuloPeriodo_(p, f.agrup)}</th>`).join('')}<th style="text-align:center;">Visitas</th><th style="text-align:center;">Pombos capturados</th></tr></thead>
+        <tbody>${tecnicos.map(n => `<tr><td style="white-space:nowrap;">${escapeHtml(n)}</td>${perCols.map(p => {
+          const v = (ag.tecPer[n] || {})[p] || 0;
+          return `<td style="text-align:center;${v ? '' : 'color:#B5BCC2;'}">${v}</td>`;
+        }).join('')}<td style="text-align:center;font-weight:700;">${ag.visitasTec[n]}</td><td style="text-align:center;">${ag.pombosTec[n] || 0}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>` : '';
+
+  // 2. Atividades cumpridas por cliente
+  const maxEmp = Math.max(1, ...clientes.map(n => ag.visitasEmp[n]));
+  const empChart = buildBarChartSVG(clientes.map(n => ({
+    label: n, value: ag.visitasEmp[n], max: maxEmp, color: '#68902B'
+  })), { width: 1000, labelWidth: 250, barHeight: 16, gap: 7 });
+
+  // 3. Pombos capturados (exceto afugentamento)
+  const metodosPombo = FAUNA_METODOS.filter(m => m !== 'afugentamento');
+  const series = metodosPombo.map(m => ({ key: m, label: FAUNA_METODO_LABELS[m], color: FAUNA_GRAF_METODO_CORES[m] }));
+  const totMetodo = {};
+  metodosPombo.forEach(m => { totMetodo[m] = perCols.reduce((a, p) => a + ((ag.pombosPer[p] || {})[m] || 0), 0); });
+  const pomboChart = buildStackedBarChartSVG(perCols.map(p => ({ rotulo: faunaRotuloPeriodo_(p, f.agrup), valores: ag.pombosPer[p] || {} })), series);
+  const legendaHtml = `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--ink-soft);">${series.map(s =>
+    `<span><span style="display:inline-block;width:10px;height:10px;background:${s.color};border-radius:2px;margin-right:5px;"></span>${escapeHtml(s.label)}: <strong>${totMetodo[s.key]}</strong></span>`).join('')}</div>`;
+  const maxPomboEmp = Math.max(1, ...clientesPombo.map(n => ag.pombosEmp[n]));
+  const pomboEmpChart = buildBarChartSVG(clientesPombo.slice(0, 20).map(n => ({
+    label: n, value: ag.pombosEmp[n], max: maxPomboEmp, color: '#2E6417'
+  })), { width: 1000, labelWidth: 250, barHeight: 16, gap: 7 });
+
+  const card = (titulo, sub, corpo) => `
+    <div class="logtable-wrap" style="margin-bottom:14px;">
+      <div style="font-size:14px;font-weight:700;color:#2E6417;margin-bottom:2px;">${titulo}</div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 10px;">${sub}</p>
+      ${corpo}
+    </div>`;
+
+  container.innerHTML = `
+    <div class="report-print-area">
+      <div class="logtable-wrap" style="margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Gráficos de desempenho — ${rotuloFiltro}</div>
+        ${filtrosHtml}
+        ${statsHtml}
+        <p style="font-size:11px;color:var(--ink-soft);margin:0;">1 visita = empreendimento + data (vários registros no mesmo local e dia contam uma vez). Registro com mais de um responsável conta a visita para cada um. Para comparar com a frequência contratada, use a tela Indicadores da Gerência.</p>
+      </div>
+      ${card('1. Rendimento de técnicos', 'Número de visitas com registro por técnico no período, e a distribuição por ' + (f.agrup === 'mes' ? 'mês' : 'semana') + '.', tecChart + tecTabela)}
+      ${card('2. Atividades cumpridas por cliente', 'Número de visitas realizadas em cada empreendimento no período.', empChart)}
+      ${card('3. Pombos capturados (exceto afugentamento)', 'Só espécie pombo-doméstico. Soma falcoaria, armadilha, manual, retirada de ovos, eliminação direta e puçá; afugentamento fica de fora.', pomboChart + legendaHtml +
+        '<div style="font-size:12.5px;font-weight:700;margin:16px 0 6px;">Por cliente' + (clientesPombo.length > 20 ? ' (20 maiores)' : '') + '</div>' + pomboEmpChart)}
     </div>`;
 }
 
@@ -5303,6 +5600,7 @@ function showSub(module, name){
   if(faunaTabBaseKeys.indexOf(module) !== -1){
     if(name === 'registros') renderFaunaRegistros(module);
     else if(name === 'relatorio') popularFaunaRelatorio(module); else if(name === 'desempenho-tecnicos') renderFaunaDesempenhoTecnicos(module);
+    else if(name === 'graficos') renderFaunaGraficos(module);
   }
   if(stockTabBaseKeys.indexOf(module) !== -1){
     if(name === 'estoque') renderStockEstoque(module);
