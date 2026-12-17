@@ -19,7 +19,11 @@ jobs:
           b.forEach((s,i)=>fs.writeFileSync('/tmp/b'+i+'.js',s));
           fs.writeFileSync('/tmp/n',String(b.length));
           if(/[?&]token=/.test(h)) throw new Error('token na URL');
-          if(!h.includes('avisoFalhaSalvar_')||!h.includes('patchLog_')) throw new Error('protecao de gravacao removida');
+          if(!h.includes('avisoFalhaSalvar_')||!h.includes('patchLog_')||!h.includes('CARGA_FALHOU_')) throw new Error('protecao de gravacao removida');
           "
           for i in $(seq 0 $(( $(cat /tmp/n) - 1 ))); do node --check /tmp/b$i.js; done
           node --check sw-alertas.js
+      - name: Homologação em dia com o index.html
+        run: |
+          node tools/gerar-homologacao.js
+          git diff --exit-code homologacao.html || (echo "Rode: node tools/gerar-homologacao.js" && exit 1)
